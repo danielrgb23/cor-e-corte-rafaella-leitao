@@ -41,9 +41,17 @@ Em "Ver lançamentos" de um funcionário há o link para a planilha só dele.
 
 ## Publicar (Vercel + Turso)
 
-1. Crie um banco no Turso e copie a URL (`libsql://...`) e o token.
-2. Na Vercel, defina `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ADMIN_PASSWORD` e `SESSION_SECRET` (`openssl rand -hex 32`).
-3. Faça o deploy. As tabelas são criadas no primeiro acesso.
+Na Vercel o disco é só leitura: o app precisa de um banco Turso (sem ele, a página mostra "Banco não configurado na Vercel").
+
+1. Na Vercel, no projeto: **Storage > Create Database > Turso** e conecte ao projeto. A integração cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (o app aceita esses nomes ou `DATABASE_URL`/`DATABASE_AUTH_TOKEN`).
+2. Em **Settings > Environment Variables**, defina também `ADMIN_PASSWORD` e `SESSION_SECRET` (gere um novo com `openssl rand -hex 32`).
+3. Faça um novo deploy. Tabelas e catálogo de serviços são criados no primeiro acesso.
+4. Para cadastrar a equipe no banco de produção, crie `.env.producao` (fica fora do git) com a URL e o token do Turso:
+   ```sh
+   DATABASE_URL=libsql://...
+   DATABASE_AUTH_TOKEN=...
+   ```
+   e rode `npm run db:salao:producao`. Os PINs são os mesmos anotados no `.env.local`, e ficam anotados também no `.env.producao`.
 
 ## Antes de usar de verdade
 

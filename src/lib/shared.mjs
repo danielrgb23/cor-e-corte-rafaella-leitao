@@ -1,6 +1,26 @@
 // Compartilhado entre o app (Next) e os scripts de linha de comando.
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
+/**
+ * Onde fica o banco. Local: arquivo SQLite. Produção: Turso, por DATABASE_URL/DATABASE_AUTH_TOKEN
+ * ou pelos nomes que a integração Turso da Vercel cria (TURSO_DATABASE_URL/TURSO_AUTH_TOKEN).
+ * Na Vercel o disco é só leitura: sem banco remoto configurado, para com uma mensagem clara.
+ */
+export function configBanco(env = process.env) {
+  const pares = [[env.DATABASE_URL, env.DATABASE_AUTH_TOKEN], [env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN]];
+  // Na Vercel, um banco remoto ganha de um arquivo (ex.: DATABASE_URL=file:… copiado junto com o TURSO_*).
+  // No computador vale a ordem: DATABASE_URL primeiro, então o .env.local pode guardar o TURSO_* sem sair do SQLite local.
+  const [url = "", token] = (env.VERCEL ? pares.find(([u]) => u && !u.startsWith("file:")) : pares.find(([u]) => u)) ?? [];
+  const authToken = token || undefined;
+  if (env.VERCEL && (!url || url.startsWith("file:"))) {
+    throw new Error(
+      "Banco não configurado na Vercel. Crie um banco Turso (Vercel > Storage > Turso) ou defina DATABASE_URL e DATABASE_AUTH_TOKEN nas variáveis de ambiente, e faça um novo deploy.",
+    );
+  }
+  const final = url || "file:./data/comissao.db";
+  return { url: final, authToken, local: final.startsWith("file:") };
+}
+
 export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS colaboradores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

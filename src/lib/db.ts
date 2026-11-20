@@ -3,14 +3,14 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createClient, type Client, type InValue, type Transaction } from "@libsql/client";
 import catalogo from "./catalogo.json";
-import { SCHEMA, migrar, seedCatalogo } from "./shared.mjs";
+import { SCHEMA, configBanco, migrar, seedCatalogo } from "./shared.mjs";
 
 const g = globalThis as unknown as { __cc_db?: Promise<Client> };
 
 async function abrir(): Promise<Client> {
-  const url = process.env.DATABASE_URL || "file:./data/comissao.db";
-  if (url.startsWith("file:")) mkdirSync(dirname(resolve(url.slice(5))), { recursive: true });
-  const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || undefined });
+  const { url, authToken, local } = configBanco();
+  if (local) mkdirSync(dirname(resolve(url.slice(5))), { recursive: true });
+  const client = createClient({ url, authToken });
   await client.batch(["PRAGMA foreign_keys = ON", ...SCHEMA], "write");
   await migrar(client);
   await seedCatalogo(client, catalogo);
