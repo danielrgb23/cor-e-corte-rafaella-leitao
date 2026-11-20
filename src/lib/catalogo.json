@@ -1,0 +1,290 @@
+[
+ {
+  "nome": "Botox",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Alinhamento formol",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Alinhamento ácido",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Cauterização Lanza",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Cauterização Keune",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Adicional Velvet",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Aplicação de pó",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 2000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Detox tratamento",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Esfoliação",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Óleo terapia",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Coloração total",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 2000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Coloração raiz",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Adicional de pontas",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Lavagem especial",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Lavagem simples",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 250,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Corte",
+  "categoria": "Tratamentos capilares",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Escova",
+  "categoria": "Escovas e finalização",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Escova com nutrição",
+  "categoria": "Escovas e finalização",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Escova reconstrução",
+  "categoria": "Escovas e finalização",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Escova hidratação",
+  "categoria": "Escovas e finalização",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Pé e mão",
+  "categoria": "Manicure e pedicure",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Pé",
+  "categoria": "Manicure e pedicure",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Mão",
+  "categoria": "Manicure e pedicure",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Esmaltação",
+  "categoria": "Manicure e pedicure",
+  "comissaoValor": 200,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Adicional de francesinha",
+  "categoria": "Manicure e pedicure",
+  "comissaoValor": 200,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Sobrancelha",
+  "categoria": "Estética",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Spa dos pés",
+  "categoria": "Estética",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Modelagem",
+  "categoria": "Estética",
+  "comissaoValor": 500,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Combo Exclusive",
+  "categoria": "Combos especiais",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Combo Color",
+  "categoria": "Combos especiais",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Combo Purify",
+  "categoria": "Combos especiais",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ },
+ {
+  "nome": "Combo de Corte",
+  "categoria": "Combos especiais",
+  "comissaoValor": 1000,
+  "comissaoDias": [
+   5,
+   6
+  ]
+ }
+]

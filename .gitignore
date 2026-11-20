@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+data/*.db*
+.taste-skill
+.impeccable/mocks
+.impeccable/review
+.claude/skills/impeccable/scripts/bin/
