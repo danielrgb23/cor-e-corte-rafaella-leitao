@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Avatar, Icone } from "@/components/ui";
-import { brl, diaDaSemana, diaLocal, hora, primeiroNome } from "@/lib/formato";
+import { brl, diaDaSemana, diaLocal, hora, mascaraData, nascimentoIso, primeiroNome } from "@/lib/formato";
 import { DIAS_SEMANA, comissaoNoDia, descreverDias } from "@/lib/regras";
 import type { Colaborador, Servico } from "@/lib/tipos";
 import { TrocaFoto, querTrocarFoto } from "./troca-foto";
 import { buscarClientes, cancelarLancamento, lancar, meusLancamentos, sair, type ClienteAchado, type MeuResumo, type ResultadoLancamento } from "../acoes-tablet";
+import { Logo } from "@/components/logo";
 
-type Cliente = { tipo: "existente"; id: number; nome: string; telefone: string } | { tipo: "novo"; nome: string; telefone: string };
+type Cliente = { tipo: "existente"; id: number; nome: string; telefone: string } | { tipo: "novo"; nome: string; telefone: string; nascimento: string };
 type Item = { chave: number; servicoId: number; nome: string; comissao: number };
 
 const OCIOSO_MS = 4 * 60 * 1000;
@@ -63,9 +64,7 @@ export function Mesa({ eu, servicos }: { eu: Colaborador; servicos: Servico[] })
     <div className="mesa">
       <header className="mesa-topo">
         <span className="marca">
-          <span>
-            Rafaella<em>.</em>Leitão
-          </span>
+          <Logo />
         </span>
         <div className="abas" role="tablist">
           <button type="button" role="tab" className="aba" aria-selected={aba === "novo"} onClick={() => setAba("novo")}>
@@ -128,7 +127,7 @@ function Novo({
     if (falta || !cliente) return;
     iniciar(async () => {
       const r = await lancar({
-        cliente: cliente.tipo === "existente" ? { id: cliente.id } : { nome: cliente.nome, telefone: cliente.telefone },
+        cliente: cliente.tipo === "existente" ? { id: cliente.id } : { nome: cliente.nome, telefone: cliente.telefone, nascimento: cliente.nascimento },
         itens: itens.map((i) => ({ servicoId: i.servicoId })),
         obs,
       });
@@ -235,7 +234,7 @@ function Novo({
 function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEscolher: (c: Cliente | null) => void }) {
   const [termo, setTermo] = useState("");
   const [achados, setAchados] = useState<ClienteAchado[] | null>(null);
-  const [novo, setNovo] = useState<{ nome: string; telefone: string } | null>(null);
+  const [novo, setNovo] = useState<{ nome: string; telefone: string; nascimento: string } | null>(null);
   const pedido = useRef(0);
 
   useEffect(() => {
@@ -267,13 +266,14 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
   }
 
   if (novo) {
-    const ok = novo.nome.trim().length >= 2;
+    const nascInvalido = novo.nascimento.length > 0 && !nascimentoIso(novo.nascimento);
+    const ok = novo.nome.trim().length >= 2 && !nascInvalido;
     return (
       <form
         className="cliente-novo"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ok) aoEscolher({ tipo: "novo", nome: novo.nome.trim(), telefone: novo.telefone });
+          if (ok) aoEscolher({ tipo: "novo", nome: novo.nome.trim(), telefone: novo.telefone, nascimento: novo.nascimento });
         }}
       >
         <label className="campo">
@@ -284,6 +284,20 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
           <span>WhatsApp</span>
           <input value={novo.telefone} onChange={(e) => setNovo({ ...novo, telefone: e.target.value })} inputMode="tel" autoComplete="off" placeholder="(81) 9 0000-0000" enterKeyHint="done" />
           <small>Opcional.</small>
+        </label>
+        <label className="campo">
+          <span>Data de nascimento</span>
+          <input
+            value={novo.nascimento}
+            onChange={(e) => setNovo({ ...novo, nascimento: mascaraData(e.target.value) })}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="DD/MM/AAAA"
+            maxLength={10}
+            enterKeyHint="done"
+            aria-invalid={nascInvalido && novo.nascimento.length === 10}
+          />
+          <small>{nascInvalido && novo.nascimento.length === 10 ? "Data inválida." : "Opcional."}</small>
         </label>
         <div className="acoes">
           <button type="button" className="btn btn-g btn-liso" onClick={() => setNovo(null)}>
@@ -315,7 +329,7 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
             </li>
           ))}
           <li>
-            <button type="button" className="achado novo" onClick={() => setNovo({ nome: /\d{4}/.test(t) ? "" : t, telefone: /\d{4}/.test(t) ? t : "" })}>
+            <button type="button" className="achado novo" onClick={() => setNovo({ nome: /\d{4}/.test(t) ? "" : t, telefone: /\d{4}/.test(t) ? t : "", nascimento: "" })}>
               <Icone nome="mais" tamanho={18} />
               {achados && !achados.length ? `Ninguém com “${t}”. Cadastrar cliente novo` : "Cadastrar cliente novo"}
             </button>

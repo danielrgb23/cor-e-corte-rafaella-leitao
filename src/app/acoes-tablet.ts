@@ -78,7 +78,7 @@ export async function buscarClientes(termo: string): Promise<ClienteAchado[]> {
 }
 
 export type DadosLancamento = {
-  cliente: { id: number } | { nome: string; telefone: string };
+  cliente: { id: number } | { nome: string; telefone: string; nascimento?: string };
   itens: { servicoId: number }[];
   obs?: string;
 };
@@ -91,7 +91,7 @@ export async function lancar(dados: DadosLancamento): Promise<ResultadoLancament
   try {
     const r = await criarLancamento({
       colaboradorId,
-      cliente: "id" in dados.cliente ? { id: Number(dados.cliente.id) } : { nome: String(dados.cliente.nome), telefone: String(dados.cliente.telefone || "") },
+      cliente: "id" in dados.cliente ? { id: Number(dados.cliente.id) } : { nome: String(dados.cliente.nome), telefone: String(dados.cliente.telefone || ""), nascimento: String(dados.cliente.nascimento || "") },
       itens: (dados.itens || []).map((i) => ({ servicoId: Number(i.servicoId) })),
       obs: dados.obs,
     });

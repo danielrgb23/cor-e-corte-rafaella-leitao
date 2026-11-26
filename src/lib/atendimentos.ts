@@ -1,7 +1,7 @@
 import "server-only";
 import type { InValue } from "@libsql/client";
 import { q, q1, transacao } from "./db";
-import { diaDaSemana, diaLocal } from "./formato";
+import { diaDaSemana, diaLocal, nascimentoIso } from "./formato";
 import { comissaoNoDia } from "./regras";
 import type { Alerta, Atendimento, Colaborador, Forma, ItemLancado, Parte, Servico, Status } from "./tipos";
 
@@ -50,7 +50,7 @@ export async function listarColaboradores(soAtivos = true): Promise<Colaborador[
 
 export type NovoLancamento = {
   colaboradorId: number;
-  cliente: { id: number } | { nome: string; telefone: string };
+  cliente: { id: number } | { nome: string; telefone: string; nascimento?: string | null };
   itens: { servicoId: number }[];
   obs?: string;
 };
@@ -91,10 +91,15 @@ export async function criarLancamento(n: NovoLancamento, agora = new Date()): Pr
       const nome = n.cliente.nome.trim().replace(/\s+/g, " ").slice(0, 80);
       const telefone = n.cliente.telefone.replace(/\D/g, "").slice(0, 11);
       if (nome.length < 2) throw new ErroDeLancamento("Informe o nome do cliente.");
+      const txtNasc = (n.cliente.nascimento || "").trim();
+      const nascimento = txtNasc ? nascimentoIso(txtNasc, agora) : null;
+      if (txtNasc && !nascimento) throw new ErroDeLancamento("Data de nascimento inválida. Use DD/MM/AAAA.");
       const igual = telefone ? await q1<{ id: number }>("SELECT id FROM clientes WHERE telefone = ? AND lower(nome) = lower(?)", [telefone, nome], tx) : undefined;
-      if (igual) clienteId = igual.id;
-      else {
-        const r = await tx.execute({ sql: "INSERT INTO clientes (nome, telefone, criado_em) VALUES (?,?,?)", args: [nome, telefone, iso] });
+      if (igual) {
+        clienteId = igual.id;
+        if (nascimento) await tx.execute({ sql: "UPDATE clientes SET nascimento = ? WHERE id = ? AND nascimento IS NULL", args: [nascimento, clienteId] });
+      } else {
+        const r = await tx.execute({ sql: "INSERT INTO clientes (nome, telefone, nascimento, criado_em) VALUES (?,?,?,?)", args: [nome, telefone, nascimento, iso] });
         clienteId = Number(r.lastInsertRowid);
       }
     }

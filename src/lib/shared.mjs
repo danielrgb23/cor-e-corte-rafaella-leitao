@@ -50,6 +50,7 @@ export const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
     telefone TEXT NOT NULL DEFAULT '',
+    nascimento TEXT,
     criado_em TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS atendimentos (
@@ -157,6 +158,10 @@ export async function migrar(client) {
   if (!ccols.includes("foto")) await client.execute("ALTER TABLE colaboradores ADD COLUMN foto TEXT");
   if (!ccols.includes("foto_tipo")) await client.execute("ALTER TABLE colaboradores ADD COLUMN foto_tipo TEXT");
   if (!ccols.includes("foto_versao")) await client.execute("ALTER TABLE colaboradores ADD COLUMN foto_versao INTEGER NOT NULL DEFAULT 0");
+
+  // Data de nascimento do cliente (opcional), em AAAA-MM-DD.
+  const clcols = (await client.execute("PRAGMA table_info(clientes)")).rows.map((r) => String(r[1]));
+  if (!clcols.includes("nascimento")) await client.execute("ALTER TABLE clientes ADD COLUMN nascimento TEXT");
 
   // Lançamentos não passam mais por conferência.
   await client.execute("UPDATE atendimentos SET status = 'aprovado' WHERE status = 'pendente'");

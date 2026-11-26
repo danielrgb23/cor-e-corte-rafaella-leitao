@@ -89,6 +89,23 @@ export function mascaraTelefone(tel: string): string {
   return tel || "";
 }
 
+/** Máscara de digitação "DD/MM/AAAA". */
+export function mascaraData(txt: string): string {
+  const d = String(txt || "").replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+}
+
+/** "DD/MM/AAAA" → "AAAA-MM-DD" se for uma data de nascimento válida (não futura, até 120 anos); senão null. */
+export function nascimentoIso(txt: string, hoje = new Date()): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(txt || "").trim());
+  if (!m) return null;
+  const [dia, mes, ano] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(ano, mes - 1, dia));
+  if (dt.getUTCFullYear() !== ano || dt.getUTCMonth() !== mes - 1 || dt.getUTCDate() !== dia) return null;
+  if (dt.getTime() > hoje.getTime() || ano < hoje.getFullYear() - 120) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
 /** Telefone parcialmente oculto para a tela do tablet. */
 export function telefoneOculto(tel: string): string {
   const d = String(tel || "").replace(/\D/g, "");
