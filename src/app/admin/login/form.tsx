@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { login } from "../acoes";
+import { Logo } from "@/components/logo";
 
 export function FormLogin() {
   const [estado, acao, pendente] = useActionState(login, null);
   return (
     <form action={acao}>
       <span className="marca">
-        <span>
-          Rafaella<em>.</em>Leitão
-        </span>
+        <Logo />
         <small>Comissões</small>
       </span>
       <h1>Painel da administração</h1>

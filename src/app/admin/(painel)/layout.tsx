@@ -3,6 +3,7 @@ import { Icone } from "@/components/ui";
 import { exigirAdmin } from "@/lib/auth";
 import { logout } from "../acoes";
 import { Nav } from "./nav";
+import { Logo } from "@/components/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,7 @@ export default async function Painel({ children }: { children: React.ReactNode }
     <div className="painel">
       <aside className="lado">
         <Link href="/admin/comissoes" className="marca">
-          <span>
-            Rafaella<em>.</em>Leitão
-          </span>
+          <Logo />
           <small>Comissões · administração</small>
         </Link>
         <Nav />

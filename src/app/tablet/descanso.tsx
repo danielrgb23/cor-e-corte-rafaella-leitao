@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Logo } from "@/components/logo";
 
 const OCIOSO_MS = 10_000;
 const SAIDA_MS = 220;
@@ -88,9 +89,7 @@ export function Descanso() {
       {visivel && (
         <div className="descanso-marca">
           <span className="descanso-hora">{relogio}</span>
-          <strong>
-            Rafaella<em>.</em>Leitão
-          </strong>
+          <Logo className="descanso-logo" />
           <span>Toque na tela para lançar um atendimento</span>
         </div>
       )}

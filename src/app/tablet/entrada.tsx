@@ -7,6 +7,7 @@ import { Avatar, Icone } from "@/components/ui";
 import type { Colaborador } from "@/lib/tipos";
 import { entrar } from "../acoes-tablet";
 import { pedirTrocaDeFoto } from "./troca-foto";
+import { Logo } from "@/components/logo";
 
 export function Entrada({ colaboradores, comissaoHoje }: { colaboradores: Colaborador[]; comissaoHoje: boolean }) {
   // `foto`: a pessoa tocou na câmera; depois do PIN vai para a troca de foto, não para o lançamento.
@@ -17,9 +18,7 @@ export function Entrada({ colaboradores, comissaoHoje }: { colaboradores: Colabo
     <main className="trava">
       <header className="trava-topo">
         <span className="marca">
-          <span>
-            Rafaella<em>.</em>Leitão
-          </span>
+          <Logo />
           <small>Comissões</small>
         </span>
         {agora && (
