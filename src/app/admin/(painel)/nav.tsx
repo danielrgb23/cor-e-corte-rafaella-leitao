@@ -6,6 +6,7 @@ import { Icone } from "@/components/ui";
 
 const ITENS = [
   { href: "/admin/comissoes", rotulo: "Comissões", icone: "comissao" },
+  { href: "/admin/convites", rotulo: "Convites", icone: "conversa" },
   { href: "/admin/funcionarios", rotulo: "Funcionários", icone: "gente" },
   { href: "/admin/servicos", rotulo: "Serviços", icone: "tesoura" },
 ];

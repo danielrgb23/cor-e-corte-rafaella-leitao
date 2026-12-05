@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icone } from "@/components/ui";
 import { exigirAdmin } from "@/lib/auth";
 import { logout } from "../acoes";
+import { AtualizarAoVoltar } from "./atualizar-ao-voltar";
 import { Nav } from "./nav";
 import { Logo } from "@/components/logo";
 
@@ -30,6 +31,7 @@ export default async function Painel({ children }: { children: React.ReactNode }
           </form>
         </div>
       </aside>
+      <AtualizarAoVoltar />
       <main className="conteudo">
         <div className="larg">{children}</div>
       </main>

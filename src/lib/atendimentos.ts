@@ -3,6 +3,7 @@ import type { InValue } from "@libsql/client";
 import { q, q1, transacao } from "./db";
 import { diaDaSemana, diaLocal, nascimentoIso } from "./formato";
 import { comissaoNoDia } from "./regras";
+import { normalizarTelefone } from "./telefone.mjs";
 import type { Alerta, Atendimento, Colaborador, Forma, ItemLancado, Parte, Servico, Status } from "./tipos";
 
 type LinhaServico = { id: number; nome: string; categoria: string; comissao_valor: number | null; comissao_dias: string | null; ativo: number };
@@ -89,12 +90,13 @@ export async function criarLancamento(n: NovoLancamento, agora = new Date()): Pr
       clienteId = c.id;
     } else {
       const nome = n.cliente.nome.trim().replace(/\s+/g, " ").slice(0, 80);
-      const telefone = n.cliente.telefone.replace(/\D/g, "").slice(0, 11);
+      const telefone = normalizarTelefone(n.cliente.telefone);
       if (nome.length < 2) throw new ErroDeLancamento("Informe o nome do cliente.");
+      if (!telefone) throw new ErroDeLancamento("Informe o WhatsApp do cliente com DDD, ex.: (81) 99999-8888.");
       const txtNasc = (n.cliente.nascimento || "").trim();
       const nascimento = txtNasc ? nascimentoIso(txtNasc, agora) : null;
       if (txtNasc && !nascimento) throw new ErroDeLancamento("Data de nascimento inválida. Use DD/MM/AAAA.");
-      const igual = telefone ? await q1<{ id: number }>("SELECT id FROM clientes WHERE telefone = ? AND lower(nome) = lower(?)", [telefone, nome], tx) : undefined;
+      const igual = await q1<{ id: number }>("SELECT id FROM clientes WHERE telefone = ? AND lower(nome) = lower(?)", [telefone, nome], tx);
       if (igual) {
         clienteId = igual.id;
         if (nascimento) await tx.execute({ sql: "UPDATE clientes SET nascimento = ? WHERE id = ? AND nascimento IS NULL", args: [nascimento, clienteId] });

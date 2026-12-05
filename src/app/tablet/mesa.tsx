@@ -10,6 +10,7 @@ import type { Colaborador, Servico } from "@/lib/tipos";
 import { TrocaFoto, querTrocarFoto } from "./troca-foto";
 import { buscarClientes, cancelarLancamento, lancar, meusLancamentos, sair, type ClienteAchado, type MeuResumo, type ResultadoLancamento } from "../acoes-tablet";
 import { Logo } from "@/components/logo";
+import { normalizarTelefone } from "@/lib/telefone.mjs";
 
 type Cliente = { tipo: "existente"; id: number; nome: string; telefone: string } | { tipo: "novo"; nome: string; telefone: string; nascimento: string };
 type Item = { chave: number; servicoId: number; nome: string; comissao: number };
@@ -256,7 +257,7 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
       <div className="cliente-ok">
         <div>
           <strong>{cliente.nome}</strong>
-          <span>{cliente.tipo === "novo" ? (cliente.telefone ? "Cliente novo" : "Cliente novo, sem telefone") : cliente.telefone || "Cliente da casa"}</span>
+          <span>{cliente.tipo === "novo" ? "Cliente novo" : cliente.telefone || "Cliente da casa"}</span>
         </div>
         <button type="button" className="btn" onClick={() => { aoEscolher(null); setTermo(""); setNovo(null); }}>
           Trocar
@@ -267,7 +268,9 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
 
   if (novo) {
     const nascInvalido = novo.nascimento.length > 0 && !nascimentoIso(novo.nascimento);
-    const ok = novo.nome.trim().length >= 2 && !nascInvalido;
+    const telOk = !!normalizarTelefone(novo.telefone);
+    const telDigitado = novo.telefone.replace(/\D/g, "").length >= 10;
+    const ok = novo.nome.trim().length >= 2 && telOk && !nascInvalido;
     return (
       <form
         className="cliente-novo"
@@ -282,8 +285,17 @@ function EscolhaCliente({ cliente, aoEscolher }: { cliente: Cliente | null; aoEs
         </label>
         <label className="campo">
           <span>WhatsApp</span>
-          <input value={novo.telefone} onChange={(e) => setNovo({ ...novo, telefone: e.target.value })} inputMode="tel" autoComplete="off" placeholder="(81) 9 0000-0000" enterKeyHint="done" />
-          <small>Opcional.</small>
+          <input
+            value={novo.telefone}
+            onChange={(e) => setNovo({ ...novo, telefone: e.target.value })}
+            inputMode="tel"
+            autoComplete="off"
+            placeholder="(81) 9 0000-0000"
+            enterKeyHint="done"
+            required
+            aria-invalid={telDigitado && !telOk}
+          />
+          <small>{telDigitado && !telOk ? "Número inválido. Use DDD + celular." : "Obrigatório, com DDD."}</small>
         </label>
         <label className="campo">
           <span>Data de nascimento</span>

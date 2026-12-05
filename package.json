@@ -8,7 +8,12 @@
     "start": "next start",
     "db:salao": "node --env-file-if-exists=.env.local scripts/seed-salao.mjs",
     "db:recriar": "node --env-file-if-exists=.env.local scripts/seed-salao.mjs --limpar",
-    "db:salao:producao": "node --env-file=.env.producao scripts/seed-salao.mjs"
+    "db:salao:producao": "node --env-file=.env.producao scripts/seed-salao.mjs",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"tests/*.test.ts\"",
+    "clientes:importar": "node --env-file-if-exists=.env.local scripts/importar-clientes.mjs",
+    "clientes:importar:producao": "node --env-file=.env.producao scripts/importar-clientes.mjs",
+    "db:desfazer-convites": "node --env-file-if-exists=.env.local scripts/desfazer-convites.mjs",
+    "db:desfazer-convites:producao": "node --env-file=.env.producao scripts/desfazer-convites.mjs"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",

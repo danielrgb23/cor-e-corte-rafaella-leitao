@@ -29,6 +29,29 @@ O banco (SQLite em `data/comissao.db`) é criado no primeiro acesso, já com o c
 - Pagar registra o pagamento de tudo o que está em aberto para aquele funcionário; dá para desfazer.
 - Para pagar todo mundo de uma vez: escolha o período e clique em **Baixar planilha**. Depois do download aparece "Confirmar o pagamento das comissões de X a Y?", com a lista de quem recebe e o total. Confirmar registra um pagamento por funcionário, só dos atendimentos daquele período (o que for de outras datas continua em aberto). Cada pagamento pode ser desfeito em "Pagamentos registrados".
 
+## Convites de retorno (WhatsApp)
+
+Em **Convites**, a lista de clientes que não voltam há 30 a 60 dias (editável), com telefone válido, que não pediram para sair e não foram convidados nos últimos 30 dias nem desde a última visita. A regra fica em `src/lib/elegibilidade.ts` e vale para a lista e para o aviso do topo de Comissões.
+
+- "Enviar no WhatsApp" abre `wa.me` com a mensagem pronta no WhatsApp do salão: quem envia é a pessoa, apertando enviar. O app não usa API do WhatsApp nem envia nada sozinho.
+- O convite fica registrado em `return_invites` e o cliente sai da lista. "Desfazer" aparece por 8 s.
+- "Pediu para não receber" marca `opt_out_whatsapp` (para quem responder SAIR).
+- Mensagem e prazos em **Convites > Configurações e mensagem**. A frase de descadastro é obrigatória.
+- Última visita = lançamento mais recente no app ou, para quem veio da lista antiga, o último agendamento de lá (`ultima_visita_importada`).
+- Telefones ficam em E.164 sem "+" (`5581999998888`). No tablet, o WhatsApp do cliente novo é obrigatório.
+
+Importar a lista de clientes do sistema antigo (CSV "clientesEstabelecimento"):
+
+```sh
+npm run clientes:importar -- ~/Downloads/arquivo.csv --simular   # mostra o que faria
+npm run clientes:importar -- ~/Downloads/arquivo.csv             # banco local
+npm run clientes:importar:producao -- ~/Downloads/arquivo.csv    # Turso (.env.producao)
+```
+
+Pode repetir com uma lista mais nova: não duplica clientes. Para desfazer a migração: `npm run db:desfazer-convites` (remoto: `db:desfazer-convites:producao -- --sim`), junto com a volta do código.
+
+Testes: `npm test`.
+
 ## Planilha
 
 Em **Comissões**, "Baixar planilha" gera um Excel (`.xlsx`) do período escolhido com três abas:

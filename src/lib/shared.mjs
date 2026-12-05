@@ -1,5 +1,6 @@
 // Compartilhado entre o app (Next) e os scripts de linha de comando.
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { normalizarTelefone } from "./telefone.mjs";
 
 /**
  * Onde fica o banco. Local: arquivo SQLite. Produção: Turso, por DATABASE_URL/DATABASE_AUTH_TOKEN
@@ -165,6 +166,48 @@ export async function migrar(client) {
 
   // Lançamentos não passam mais por conferência.
   await client.execute("UPDATE atendimentos SET status = 'aprovado' WHERE status = 'pendente'");
+
+  await migrarConvites(client);
+}
+
+/**
+ * Convite de retorno pelo WhatsApp (dez/2026). Desfazer: scripts/desfazer-convites.mjs.
+ * - clientes.opt_out_whatsapp: pediu para não receber mensagens.
+ * - clientes.email, clientes.ultima_visita_importada, clientes.importado_em: vindos da lista de clientes do sistema antigo.
+ *   A última visita é calculada pelos lançamentos; a data importada só cobre o histórico que não está no app.
+ * - clientes.telefone passa a ser E.164 sem "+" (5581999998888). Números inválidos ficam como estavam (e não recebem convite).
+ * - return_invites: cada convite aberto no WhatsApp.  configuracoes: parâmetros editáveis (chave → valor).
+ */
+export async function migrarConvites(client) {
+  const cols = (await client.execute("PRAGMA table_info(clientes)")).rows.map((r) => String(r[1]));
+  if (!cols.includes("opt_out_whatsapp")) await client.execute("ALTER TABLE clientes ADD COLUMN opt_out_whatsapp INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("email")) await client.execute("ALTER TABLE clientes ADD COLUMN email TEXT");
+  if (!cols.includes("ultima_visita_importada")) await client.execute("ALTER TABLE clientes ADD COLUMN ultima_visita_importada TEXT");
+  if (!cols.includes("importado_em")) await client.execute("ALTER TABLE clientes ADD COLUMN importado_em TEXT");
+
+  const antigos = (await client.execute("SELECT id, telefone FROM clientes WHERE telefone <> '' AND NOT (length(telefone) = 13 AND telefone LIKE '55%')")).rows;
+  const trocas = antigos
+    .map((r) => ({ id: r[0], tel: normalizarTelefone(r[1]) }))
+    .filter((t) => t.tel)
+    .map((t) => ({ sql: "UPDATE clientes SET telefone = ? WHERE id = ?", args: [t.tel, t.id] }));
+  if (trocas.length) await client.batch(trocas, "write");
+
+  await client.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS return_invites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        sent_by TEXT NOT NULL,
+        days_since_last_visit INTEGER NOT NULL,
+        message_text TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS idx_invites_cliente ON return_invites(client_id, created_at)",
+      "CREATE INDEX IF NOT EXISTS idx_atend_cliente ON atendimentos(cliente_id, status, dia)",
+      "CREATE TABLE IF NOT EXISTS configuracoes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)",
+    ],
+    "write",
+  );
 }
 
 export function hashPin(pin) {

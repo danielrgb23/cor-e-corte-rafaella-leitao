@@ -58,6 +58,7 @@ const TRACOS: Record<string, ReactNode> = {
   cliente: <><circle cx="12" cy="8" r="3.500" /><path d="M5 20c.700-3.700 3.400-5.500 7-5.500s6.300 1.800 7 5.500" /></>,
   despesa: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
   tablet: <><rect x="5" y="3" width="14" height="18" rx="2.500" /><path d="M11 17.500h2" /></>,
+  conversa: <><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12Z" /><path d="M9 10.5h6M9 13.5h4" /></>,
   seta: <path d="M9 6l6 6-6 6" />,
   voltar: <path d="M15 6l-6 6 6 6" />,
   baixar: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19h14" /></>,

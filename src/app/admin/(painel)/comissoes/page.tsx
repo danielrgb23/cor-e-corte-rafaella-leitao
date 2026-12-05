@@ -8,6 +8,7 @@ import { q } from "@/lib/db";
 import { brl, diaComSemana, diaCurto, hora } from "@/lib/formato";
 import { PlanilhaEPagamento } from "@/components/pagar-periodo";
 import { abertoNoPeriodo, lerPeriodo, saldos } from "@/lib/metricas";
+import { AvisoConvites } from "../aviso-convites";
 import { desfazerPagamento, excluirLancamento, pagar } from "../../acoes";
 
 export const metadata: Metadata = { title: "Comissões" };
@@ -46,6 +47,7 @@ export default async function Comissoes({ searchParams }: { searchParams: Promis
 
   return (
     <>
+      <AvisoConvites />
       <header className="cabeca">
         <div>
           <h1>Comissões</h1>

@@ -579,3 +579,15 @@ details > .formulario { background: var(--bg); border-top: 1px solid var(--line)
 .dialogo-acoes .btn-g { flex: 1 1 200px; }
 .dialogo-ok { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ok-palido); color: var(--ok); }
 @media (max-width: 480px) { .dialogo-lista .apoio { display: none; } .dialogo-lista li { grid-template-columns: auto 1fr auto; } }
+
+/* ---------- convites de retorno ---------- */
+.link { padding: 0; border: 0; background: none; color: var(--caramelo-hi); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.config-convites > summary { list-style: none; cursor: pointer; padding-bottom: 16px; flex-wrap: wrap; }
+.config-convites > summary::-webkit-details-marker { display: none; }
+.config-convites > summary h2::after { content: " ›"; color: var(--ink-3); }
+.config-convites[open] > summary h2::after { content: " ⌄"; }
+.config-convites[open] > summary { padding-bottom: 0; }
+.mensagem-convite { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; margin-top: 14px; }
+.previa-whatsapp { margin: 0; padding: 10px 12px; border-radius: 10px 10px 10px 2px; background: #e7f6dc; color: #1d1a17; white-space: pre-wrap; font-size: .9375rem; line-height: 1.4; box-shadow: 0 1px 1px rgba(29, 26, 23, .12); }
+.convites td { vertical-align: top; }
+.convites .acoes-linha { flex-wrap: wrap; }
