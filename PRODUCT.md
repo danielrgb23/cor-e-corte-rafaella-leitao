@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions) + React 19 + TypeScript, CSS puro, banco libSQL (arquivo SQLite local em desenvolvimento, Turso em produção), deploy na Vercel. Escolha confirmada pelo usuário em 16/11/2026.
+Next.js 16 (App Router, Server Actions) + React 19 + TypeScript, CSS puro, banco Postgres no Supabase (acessado só pelo servidor, com o driver `postgres`), deploy na Vercel. Escolha confirmada pelo usuário em 16/11/2026; banco trocado de Turso para Supabase em 07/12/2026.
 
 ## Users
 

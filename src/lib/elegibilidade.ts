@@ -1,8 +1,8 @@
 // Regra única de quem pode receber o convite de retorno. A lista de convites e o aviso do dashboard
-// usam esta mesma consulta. Sem imports de runtime: recebe a conexão de fora (o app ou o teste).
-import type { InValue } from "@libsql/client";
+// usam esta mesma consulta. Sem imports de runtime: recebe de fora quem roda o SQL (o app, com o Supabase, ou o teste, com PGlite).
 
-type Exec = { execute(stmt: { sql: string; args: InValue[] }): Promise<{ columns: string[]; rows: ArrayLike<unknown>[] }> };
+/** Roda uma consulta escrita com "?" e devolve as linhas. */
+type Exec = (sql: string, args: (string | number)[]) => Promise<Record<string, unknown>[]>;
 
 export type RegraConvite = {
   /** Hoje, no fuso do salão (AAAA-MM-DD). */
@@ -46,24 +46,24 @@ export async function buscarElegiveis(c: Exec, r: RegraConvite, clienteId?: numb
   const maisRecente = somaDiasIso(r.hoje, -r.minDias);
   // Convite com menos de cooldownDias dias bloqueia (convite de hoje = 0 dias).
   const cooldownDesde = inicioDoDia(somaDiasIso(r.hoje, -(r.cooldownDias - 1)));
-  const rs = await c.execute({
-    sql: `
+  const rs = await c(
+    `
       WITH base AS (
         SELECT c.id, c.nome, c.telefone, c.ultima_visita_importada,
                (SELECT a.id FROM atendimentos a WHERE a.cliente_id = c.id AND a.status = 'aprovado'
                 ORDER BY a.dia DESC, a.criado_em DESC LIMIT 1) AS ult_id
         FROM clientes c
         WHERE c.opt_out_whatsapp = 0
-          AND length(c.telefone) = 13 AND c.telefone GLOB '55[1-9][1-9]9*'
+          AND length(c.telefone) = 13 AND c.telefone ~ '^55[1-9][1-9]9'
           ${clienteId ? "AND c.id = ?" : ""}
       ),
       visitas AS (
-        SELECT b.*, (SELECT dia FROM atendimentos WHERE id = b.ult_id) AS ult_dia_app,
-               max(coalesce((SELECT dia FROM atendimentos WHERE id = b.ult_id), ''), coalesce(b.ultima_visita_importada, '')) AS ultima
-        FROM base b
+        SELECT b.*, a.dia AS ult_dia_app,
+               GREATEST(coalesce(a.dia, ''), coalesce(b.ultima_visita_importada, '')) AS ultima
+        FROM base b LEFT JOIN atendimentos a ON a.id = b.ult_id
       )
       SELECT v.id, v.nome, v.telefone, v.ultima,
-             CASE WHEN v.ult_dia_app = v.ultima THEN (SELECT group_concat(i.nome, '|') FROM atendimento_itens i WHERE i.atendimento_id = v.ult_id) END AS servicos,
+             CASE WHEN v.ult_dia_app = v.ultima THEN (SELECT string_agg(i.nome, '|' ORDER BY i.id) FROM atendimento_itens i WHERE i.atendimento_id = v.ult_id) END AS servicos,
              CASE WHEN v.ult_dia_app = v.ultima THEN (SELECT co.nome FROM atendimentos a JOIN colaboradores co ON co.id = a.colaborador_id WHERE a.id = v.ult_id) END AS profissional
       FROM visitas v
       WHERE v.ultima BETWEEN ? AND ?
@@ -71,11 +71,10 @@ export async function buscarElegiveis(c: Exec, r: RegraConvite, clienteId?: numb
           SELECT 1 FROM return_invites ri
           WHERE ri.client_id = v.id AND (ri.created_at >= ? OR ri.created_at >= v.ultima || ${INICIO_SQL})
         )
-      ORDER BY v.ultima ASC, v.nome COLLATE NOCASE`,
-    args: [...(clienteId ? [clienteId] : []), maisAntiga, maisRecente, cooldownDesde],
-  });
-  return rs.rows.map((row) => {
-    const o = Object.fromEntries(rs.columns.map((k, i) => [k, row[i]])) as Record<string, unknown>;
+      ORDER BY v.ultima ASC, lower(v.nome)`,
+    [...(clienteId ? [clienteId] : []), maisAntiga, maisRecente, cooldownDesde],
+  );
+  return rs.map((o) => {
     const ultima = String(o.ultima);
     return {
       id: Number(o.id),

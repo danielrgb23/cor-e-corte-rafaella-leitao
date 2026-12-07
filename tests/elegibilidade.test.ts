@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { createClient, type Client } from "@libsql/client";
-import { SCHEMA, migrar } from "../src/lib/shared.mjs";
+import { PGlite } from "@electric-sql/pglite";
+import { SCHEMA, paraPg } from "../src/lib/shared.mjs";
 import { buscarElegiveis, contarElegiveis, inicioDoDia, somaDiasIso } from "../src/lib/elegibilidade.ts";
 import { textoAviso } from "../src/lib/convites.ts";
 
@@ -9,45 +9,45 @@ const HOJE = "2026-12-05";
 const REGRA = { hoje: HOJE, minDias: 30, maxDias: 60, cooldownDias: 30 };
 const antes = (n: number) => somaDiasIso(HOJE, -n);
 
-let db: Client;
+// Postgres em memória (PGlite), com a mesma estrutura do Supabase. Um banco por teste.
+let pg: PGlite;
 let tel = 0;
 
+/** Mesmo contrato do app: consulta com "?" → linhas. */
+const q = async (sql: string, args: unknown[] = []) => (await pg.query<Record<string, unknown>>(paraPg(sql), args)).rows;
+
 beforeEach(async () => {
-  db = createClient({ url: ":memory:" });
-  await db.batch(["PRAGMA foreign_keys = ON", ...SCHEMA], "write");
-  await migrar(db);
-  await db.execute("INSERT INTO colaboradores (id, nome, pin_hash, criado_em) VALUES (1, 'Thayna', 'x', '2026-01-01')");
-  await db.execute("INSERT INTO servicos (id, nome, categoria) VALUES (1, 'Escova', 'Cabelo')");
+  pg = new PGlite();
+  await pg.exec(SCHEMA);
+  await q("INSERT INTO colaboradores (id, nome, pin_hash, criado_em) VALUES (1, 'Thayna', 'x', '2026-01-01')");
+  await q("INSERT INTO servicos (id, nome, categoria) VALUES (1, 'Escova', 'Cabelo')");
 });
 
 async function cliente(nome: string, o: { telefone?: string; optOut?: boolean; importada?: string } = {}) {
   const t = o.telefone ?? `55819${String(10000000 + ++tel)}`;
-  const r = await db.execute({
-    sql: "INSERT INTO clientes (nome, telefone, opt_out_whatsapp, ultima_visita_importada, criado_em) VALUES (?,?,?,?, '2026-01-01')",
-    args: [nome, t, o.optOut ? 1 : 0, o.importada ?? null],
-  });
-  return Number(r.lastInsertRowid);
+  const [r] = await q(
+    "INSERT INTO clientes (nome, telefone, opt_out_whatsapp, ultima_visita_importada, criado_em) VALUES (?,?,?,?, '2026-01-01') RETURNING id",
+    [nome, t, o.optOut ? 1 : 0, o.importada ?? null],
+  );
+  return Number(r.id);
 }
 
 async function visita(clienteId: number, dia: string, status = "aprovado") {
-  const r = await db.execute({
-    sql: "INSERT INTO atendimentos (cliente_id, colaborador_id, dia, criado_em, status, total, comissao_total) VALUES (?, 1, ?, ?, ?, 0, 0)",
-    args: [clienteId, dia, `${dia}T15:00:00.000Z`, status],
-  });
-  await db.execute({
-    sql: "INSERT INTO atendimento_itens (atendimento_id, servico_id, nome, preco, comissao_pct, comissao) VALUES (?, 1, 'Escova', 0, 0, 0)",
-    args: [Number(r.lastInsertRowid)],
-  });
+  const [r] = await q(
+    "INSERT INTO atendimentos (cliente_id, colaborador_id, dia, criado_em, status, total, comissao_total) VALUES (?, 1, ?, ?, ?, 0, 0) RETURNING id",
+    [clienteId, dia, `${dia}T15:00:00.000Z`, status],
+  );
+  await q("INSERT INTO atendimento_itens (atendimento_id, servico_id, nome, preco, comissao_pct, comissao) VALUES (?, 1, 'Escova', 0, 0, 0)", [r.id]);
 }
 
 async function convite(clienteId: number, dia: string) {
-  await db.execute({
-    sql: "INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text) VALUES (?,?, 'admin', 0, 'oi')",
-    args: [clienteId, `${dia}T14:00:00.000Z`],
-  });
+  await q("INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text) VALUES (?,?, 'admin', 0, 'oi')", [
+    clienteId,
+    `${dia}T14:00:00.000Z`,
+  ]);
 }
 
-const nomes = async (regra = REGRA) => (await buscarElegiveis(db, regra)).map((c) => c.nome);
+const nomes = async (regra = REGRA) => (await buscarElegiveis(q, regra)).map((c) => c.nome);
 
 describe("regra de elegibilidade", () => {
   it("limites: 29 fora, 30 dentro, 60 dentro, 61 fora", async () => {
@@ -57,7 +57,7 @@ describe("regra de elegibilidade", () => {
 
   it("devolve dias, último serviço e profissional", async () => {
     await visita(await cliente("Ana"), antes(42));
-    const [c] = await buscarElegiveis(db, REGRA);
+    const [c] = await buscarElegiveis(q, REGRA);
     assert.equal(c.dias, 42);
     assert.deepEqual(c.servicos, ["Escova"]);
     assert.equal(c.profissional, "Thayna");
@@ -136,7 +136,7 @@ describe("regra de elegibilidade", () => {
     await cliente("Gi", { importada: antes(45) });
     const h = await cliente("Helô", { importada: antes(45) });
     await visita(h, antes(10));
-    const [c] = await buscarElegiveis(db, REGRA);
+    const [c] = await buscarElegiveis(q, REGRA);
     assert.equal(c.nome, "Gi");
     assert.equal(c.dias, 45);
     assert.deepEqual(c.servicos, [], "serviço da visita importada não é conhecido");
@@ -147,7 +147,7 @@ describe("regra de elegibilidade", () => {
     const b = await cliente("b");
     await visita(a, antes(40));
     await visita(b, antes(40));
-    assert.deepEqual((await buscarElegiveis(db, REGRA, b)).map((c) => c.id), [b]);
+    assert.deepEqual((await buscarElegiveis(q, REGRA, b)).map((c) => c.id), [b]);
   });
 
   it("inicioDoDia é meia-noite no fuso do salão (UTC-3)", () => {
@@ -159,11 +159,11 @@ describe("contador do dashboard (mesma regra)", () => {
   it("N > 0 mostra o aviso; N = 0 esconde", async () => {
     const id = await cliente("Iara");
     await visita(id, antes(40));
-    let n = await contarElegiveis(db, REGRA);
+    let n = await contarElegiveis(q, REGRA);
     assert.equal(n, 1);
     assert.equal(textoAviso(n, REGRA.minDias), "Existe 1 cliente que não retorna há 30 dias.");
     await convite(id, HOJE);
-    n = await contarElegiveis(db, REGRA);
+    n = await contarElegiveis(q, REGRA);
     assert.equal(n, 0);
     assert.equal(textoAviso(n, REGRA.minDias), null);
   });
@@ -171,20 +171,7 @@ describe("contador do dashboard (mesma regra)", () => {
   it("opt-out também zera o contador", async () => {
     const id = await cliente("Jô");
     await visita(id, antes(40));
-    await db.execute({ sql: "UPDATE clientes SET opt_out_whatsapp = 1 WHERE id = ?", args: [id] });
-    assert.equal(await contarElegiveis(db, REGRA), 0);
-  });
-});
-
-describe("migração", () => {
-  it("normaliza telefones antigos para E.164 e mantém inválidos como estavam", async () => {
-    const m = createClient({ url: ":memory:" });
-    await m.batch([...SCHEMA], "write");
-    await m.execute("INSERT INTO clientes (nome, telefone, criado_em) VALUES ('a', '81999998888', 'x'), ('b', '123', 'x'), ('c', '', 'x')");
-    await migrar(m);
-    const rs = await m.execute("SELECT telefone, opt_out_whatsapp FROM clientes ORDER BY id");
-    assert.deepEqual(rs.rows.map((r) => r[0]), ["5581999998888", "123", ""]);
-    assert.ok(rs.rows.every((r) => r[1] === 0));
-    await migrar(m); // roda de novo sem erro
+    await q("UPDATE clientes SET opt_out_whatsapp = 1 WHERE id = ?", [id]);
+    assert.equal(await contarElegiveis(q, REGRA), 0);
   });
 });

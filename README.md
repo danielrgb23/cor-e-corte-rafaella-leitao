@@ -9,14 +9,16 @@ Controle de comissões do salão. Os funcionários lançam os atendimentos no ta
 
 ```sh
 npm install
-cp .env.example .env.local   # defina ADMIN_PASSWORD e SESSION_SECRET
+cp .env.example .env.local   # defina DATABASE_URL, ADMIN_PASSWORD e SESSION_SECRET
 npm run dev                  # http://localhost:3000
 ```
 
-O banco (SQLite em `data/comissao.db`) é criado no primeiro acesso, já com o catálogo de serviços e comissões (`src/lib/catalogo.json`).
+O banco é o Postgres do Supabase, em `DATABASE_URL` (Supabase > Project > Connect > **Transaction pooler**, porta 6543, com a senha do banco). Desenvolvimento e produção usam o mesmo banco: o que se faz em `npm run dev` vale para o salão. As tabelas e o catálogo de serviços (`src/lib/catalogo.json`) são criados no primeiro acesso, se não existirem.
+
+Só o servidor do app acessa os dados. As tabelas têm RLS ligado e nenhuma política: a chave pública do Supabase (publishable/anon) não lê nem grava nada. Não crie políticas nem use a chave pública no navegador sem pensar nisso: os dados dos clientes ficariam expostos.
 
 - `npm run db:salao` cadastra a equipe real (Henrique, Thayna, Ray, Edsangela, Elly, Nice, Tarcila, Suenia, Micaelly, Bárbara, Amanda) com PINs sorteados (mostrados no terminal e anotados como comentário no fim do `.env.local`, que não vai para o git) e libera todos os serviços para todos. Só roda se ainda não houver funcionários.
-- `npm run db:recriar` **apaga tudo** (inclusive lançamentos e pagamentos) e roda o anterior. Em banco remoto exige `--sim`.
+- `npm run db:recriar -- --sim` **apaga tudo** (inclusive clientes, lançamentos e pagamentos) e roda o anterior.
 
 ## Como a comissão é calculada
 
@@ -44,11 +46,10 @@ Importar a lista de clientes do sistema antigo (CSV "clientesEstabelecimento"):
 
 ```sh
 npm run clientes:importar -- ~/Downloads/arquivo.csv --simular   # mostra o que faria
-npm run clientes:importar -- ~/Downloads/arquivo.csv             # banco local
-npm run clientes:importar:producao -- ~/Downloads/arquivo.csv    # Turso (.env.producao)
+npm run clientes:importar -- ~/Downloads/arquivo.csv             # grava no Supabase
 ```
 
-Pode repetir com uma lista mais nova: não duplica clientes. Para desfazer a migração: `npm run db:desfazer-convites` (remoto: `db:desfazer-convites:producao -- --sim`), junto com a volta do código.
+Pode repetir com uma lista mais nova: não duplica clientes.
 
 Testes: `npm test`.
 
@@ -62,19 +63,11 @@ Em **Comissões**, "Baixar planilha" gera um Excel (`.xlsx`) do período escolhi
 
 Em "Ver lançamentos" de um funcionário há o link para a planilha só dele.
 
-## Publicar (Vercel + Turso)
+## Publicar (Vercel + Supabase)
 
-Na Vercel o disco é só leitura: o app precisa de um banco Turso (sem ele, a página mostra "Banco não configurado na Vercel").
-
-1. Na Vercel, no projeto: **Storage > Create Database > Turso** e conecte ao projeto. A integração cria `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (o app aceita esses nomes ou `DATABASE_URL`/`DATABASE_AUTH_TOKEN`).
-2. Em **Settings > Environment Variables**, defina também `ADMIN_PASSWORD` e `SESSION_SECRET` (gere um novo com `openssl rand -hex 32`).
-3. Faça um novo deploy. Tabelas e catálogo de serviços são criados no primeiro acesso.
-4. Para cadastrar a equipe no banco de produção, crie `.env.producao` (fica fora do git) com a URL e o token do Turso:
-   ```sh
-   DATABASE_URL=libsql://...
-   DATABASE_AUTH_TOKEN=...
-   ```
-   e rode `npm run db:salao:producao`. Os PINs são os mesmos anotados no `.env.local`, e ficam anotados também no `.env.producao`.
+1. Na Vercel, em **Settings > Environment Variables**, defina `DATABASE_URL` com a mesma connection string do `.env.local` (Transaction pooler, porta 6543). Sem ela, a página mostra "Banco não configurado".
+2. Defina também `ADMIN_PASSWORD` e `SESSION_SECRET` (gere um novo com `openssl rand -hex 32`).
+3. Faça um novo deploy.
 
 ## Antes de usar de verdade
 

@@ -62,7 +62,7 @@ export async function GET(request: Request) {
     }>(
       `SELECT a.dia, a.criado_em, c.nome AS funcionario, c.id AS fid, cl.nome AS cliente, l.nome AS lancou,
               p.valor, g.dia AS pago_em,
-              (SELECT group_concat(i.nome || CASE WHEN i.opcao IS NOT NULL THEN ' (' || i.opcao || ')' ELSE '' END, ', ')
+              (SELECT string_agg(i.nome || CASE WHEN i.opcao IS NOT NULL THEN ' (' || i.opcao || ')' ELSE '' END, ', ' ORDER BY i.id)
                  FROM atendimento_itens i WHERE i.atendimento_id = a.id) AS servicos
        FROM atendimento_partes p
        JOIN atendimentos a ON a.id = p.atendimento_id

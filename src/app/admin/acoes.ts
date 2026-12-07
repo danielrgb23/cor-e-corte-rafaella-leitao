@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ehAdmin, entrarAdmin, sairAdmin, senhaAdminConfere } from "@/lib/auth";
-import { db, q, q1, run, transacao } from "@/lib/db";
+import { q, q1, run, transacao, type Arg } from "@/lib/db";
 import { diaLocal, lerValor } from "@/lib/formato";
 import { gravarFoto } from "@/lib/foto";
 import { DIAS_ABERTOS } from "@/lib/regras";
@@ -28,8 +28,10 @@ async function ligar(lado: "colaborador_id" | "servico_id", id: number, outros: 
     ? (await q<{ id: number }>(`SELECT id FROM ${tabela} WHERE id IN (${outros.map(() => "?").join(",")})`, outros)).map((r) => Number(r.id))
     : [];
   await transacao(async (tx) => {
-    await tx.execute({ sql: `DELETE FROM colaborador_servicos WHERE ${lado} = ?`, args: [id] });
-    for (const o of validos) await tx.execute({ sql: `INSERT INTO colaborador_servicos (${lado}, ${outro}) VALUES (?,?)`, args: [id, o] });
+    await run(`DELETE FROM colaborador_servicos WHERE ${lado} = ?`, [id], tx);
+    if (validos.length) {
+      await run(`INSERT INTO colaborador_servicos (${lado}, ${outro}) VALUES ${validos.map(() => "(?,?)").join(",")}`, validos.flatMap((o) => [id, o]), tx);
+    }
   });
   return validos.length;
 }
@@ -67,9 +69,8 @@ export async function pagar(f: FormData) {
     );
     if (!partes.length) return;
     const valor = partes.reduce((a, p) => a + p.valor, 0);
-    const r = await tx.execute({ sql: "INSERT INTO pagamentos (colaborador_id, valor, dia, criado_em, obs) VALUES (?,?,?,?,?)", args: [colaboradorId, valor, diaLocal(), new Date().toISOString(), obs] });
-    const pagamentoId = Number(r.lastInsertRowid);
-    await tx.execute({ sql: `UPDATE atendimento_partes SET pagamento_id = ? WHERE id IN (${partes.map(() => "?").join(",")})`, args: [pagamentoId, ...partes.map((p) => p.id)] });
+    const pagamentoId = (await run("INSERT INTO pagamentos (colaborador_id, valor, dia, criado_em, obs) VALUES (?,?,?,?,?) RETURNING id", [colaboradorId, valor, diaLocal(), new Date().toISOString(), obs], tx)).id;
+    await run(`UPDATE atendimento_partes SET pagamento_id = ? WHERE id IN (${partes.map(() => "?").join(",")})`, [pagamentoId, ...partes.map((p) => p.id)], tx);
   });
   atualizar();
 }
@@ -107,9 +108,8 @@ export async function pagarPeriodo(_: Estado, f: FormData): Promise<Estado> {
     let pessoas = 0;
     for (const [colaboradorId, g] of porPessoa) {
       if (g.valor <= 0) continue; // dias sem comissão: nada a pagar, o lançamento fica como está
-      const ins = await tx.execute({ sql: "INSERT INTO pagamentos (colaborador_id, valor, dia, criado_em, obs) VALUES (?,?,?,?,?)", args: [colaboradorId, g.valor, hoje, agora, obs] });
-      const pagamentoId = Number(ins.lastInsertRowid);
-      await tx.execute({ sql: `UPDATE atendimento_partes SET pagamento_id = ? WHERE id IN (${g.ids.map(() => "?").join(",")})`, args: [pagamentoId, ...g.ids] });
+      const pagamentoId = (await run("INSERT INTO pagamentos (colaborador_id, valor, dia, criado_em, obs) VALUES (?,?,?,?,?) RETURNING id", [colaboradorId, g.valor, hoje, agora, obs], tx)).id;
+      await run(`UPDATE atendimento_partes SET pagamento_id = ? WHERE id IN (${g.ids.map(() => "?").join(",")})`, [pagamentoId, ...g.ids], tx);
       total += g.valor;
       pessoas += 1;
     }
@@ -137,8 +137,8 @@ export async function desfazerPagamento(f: FormData) {
   await admin();
   const id = inteiro(f, "id");
   await transacao(async (tx) => {
-    await tx.execute({ sql: "UPDATE atendimento_partes SET pagamento_id = NULL WHERE pagamento_id = ?", args: [id] });
-    await tx.execute({ sql: "DELETE FROM pagamentos WHERE id = ?", args: [id] });
+    await run("UPDATE atendimento_partes SET pagamento_id = NULL WHERE pagamento_id = ?", [id], tx);
+    await run("DELETE FROM pagamentos WHERE id = ?", [id], tx);
   });
   atualizar();
 }
@@ -175,7 +175,7 @@ export async function salvarColaborador(_: Estado, f: FormData): Promise<Estado>
   }
   if (!pin) return { erro: "Defina um PIN de 4 números para o funcionário." };
   const n = Number((await q1<{ n: number }>("SELECT COUNT(*) AS n FROM colaboradores"))?.n ?? 0);
-  const novo = await run("INSERT INTO colaboradores (nome, funcao, pin_hash, matiz, criado_em) VALUES (?,?,?,?,?)", [nome, funcao, hashPin(pin), MATIZES[n % MATIZES.length], new Date().toISOString()]);
+  const novo = await run("INSERT INTO colaboradores (nome, funcao, pin_hash, matiz, criado_em) VALUES (?,?,?,?,?) RETURNING id", [nome, funcao, hashPin(pin), MATIZES[n % MATIZES.length], new Date().toISOString()]);
   const foto = String(f.get("foto") ?? "");
   if (foto && foto !== "remover") await gravarFoto(novo.id, foto);
   const qtd = await ligar("colaborador_id", novo.id, servicos);
@@ -187,7 +187,7 @@ export async function salvarColaborador(_: Estado, f: FormData): Promise<Estado>
 /** Marca todos os serviços para todos os funcionários. Não desmarca nada; restrições se refazem por pessoa. */
 export async function liberarTudo() {
   await admin();
-  await liberarTudoParaTodos(await db());
+  await liberarTudoParaTodos((sql: string, args: Arg[] = []) => q(sql, args));
   atualizar();
   revalidatePath("/");
 }
@@ -213,7 +213,7 @@ export async function salvarServico(_: Estado, f: FormData): Promise<Estado> {
     await run("UPDATE servicos SET nome = ?, categoria = ?, comissao_valor = ?, comissao_dias = ?, ativo = ? WHERE id = ?", [...args, f.get("ativo") ? 1 : 0, id]);
   } else {
     const ordem = Number((await q1<{ m: number | null }>("SELECT MAX(ordem) AS m FROM servicos WHERE categoria = ?", [categoria]))?.m ?? 9000) + 1;
-    servicoId = (await run("INSERT INTO servicos (nome, categoria, comissao_valor, comissao_dias, ordem) VALUES (?,?,?,?,?)", [...args, ordem])).id;
+    servicoId = (await run("INSERT INTO servicos (nome, categoria, comissao_valor, comissao_dias, ordem) VALUES (?,?,?,?,?) RETURNING id", [...args, ordem])).id;
   }
   await ligar("servico_id", servicoId, ids(f, "faz"));
   atualizar();

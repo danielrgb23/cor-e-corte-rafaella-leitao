@@ -1,13 +1,11 @@
 // Importa a lista de clientes exportada do sistema de agendamento antigo ("clientesEstabelecimento.csv").
 // Pega nome, data de nascimento, telefone (E.164), e-mail e a data do último agendamento (vira ultima_visita_importada).
 // Uso:
-//   npm run clientes:importar -- <arquivo.csv> [--simular]             (banco local, .env.local)
-//   npm run clientes:importar:producao -- <arquivo.csv> [--simular]    (banco de produção, .env.producao)
+//   npm run clientes:importar -- <arquivo.csv> [--simular]     (Supabase de DATABASE_URL, no .env.local)
 // Pode rodar de novo com uma lista mais nova: não duplica clientes (mesmo telefone e nome, ou mesmo nome sem telefone),
 // só completa nascimento/e-mail vazios e avança a data da última visita.
 import { readFileSync } from "node:fs";
-import { createClient } from "@libsql/client";
-import { SCHEMA, configBanco, migrar } from "../src/lib/shared.mjs";
+import { abrirBanco, criarTabelas, paraPg } from "../src/lib/shared.mjs";
 import { normalizarTelefone } from "../src/lib/telefone.mjs";
 
 const args = process.argv.slice(2);
@@ -108,47 +106,56 @@ for (const l of linhas.slice(iCab + 1)) {
   } else doArquivo.set(chave, { nome, telefone, nasc, email, ultima });
 }
 
-const { url, authToken, local } = configBanco();
-console.log(`Banco: ${local ? url : url.replace(/\?.*$/, "")}${simular ? "  (simulação: nada será gravado)" : ""}`);
-const db = createClient({ url, authToken });
-await db.batch(["PRAGMA foreign_keys = ON", ...SCHEMA], "write");
-await migrar(db);
+const db = abrirBanco();
+console.log(`Banco: ${db.options.host[0]}${simular ? "  (simulação: nada será gravado)" : ""}`);
+await criarTabelas(db);
 
 const existentes = new Map();
-for (const r of (await db.execute("SELECT id, nome, telefone FROM clientes")).rows) {
-  existentes.set(`${r[2]}|${String(r[1]).toLowerCase()}`, Number(r[0]));
+for (const r of await db.unsafe("SELECT id, nome, telefone FROM clientes")) {
+  existentes.set(`${r.telefone}|${String(r.nome).toLowerCase()}`, Number(r.id));
 }
 
 const agora = hoje.toISOString();
-const comandos = [];
+const novos = [];
+const atualizar = [];
 for (const [chave, c] of doArquivo) {
   const id = existentes.get(chave);
-  if (id) {
-    conta.atualizados++;
-    comandos.push({
-      sql: `UPDATE clientes SET
-              nascimento = coalesce(nascimento, ?),
-              email = coalesce(email, ?),
-              ultima_visita_importada = CASE WHEN ultima_visita_importada IS NULL OR ultima_visita_importada < ? THEN ? ELSE ultima_visita_importada END
-            WHERE id = ?`,
-      args: [c.nasc, c.email, c.ultima ?? "", c.ultima ?? null, id],
-    });
-  } else {
-    conta.novos++;
-    comandos.push({
-      sql: "INSERT INTO clientes (nome, telefone, nascimento, email, ultima_visita_importada, importado_em, criado_em) VALUES (?,?,?,?,?,?,?)",
-      args: [c.nome, c.telefone, c.nasc, c.email, c.ultima, agora, agora],
-    });
-  }
+  if (id) atualizar.push([id, c.nasc, c.email, c.ultima]);
+  else novos.push([c.nome, c.telefone, c.nasc, c.email, c.ultima, agora, agora]);
 }
+conta.novos = novos.length;
+conta.atualizados = atualizar.length;
 
+/** Grava em lotes (várias linhas por comando), para não fazer uma ida ao servidor por cliente. */
+const LOTE = 500;
+const marcas = (linhas, n) => linhas.map(() => `(${Array(n).fill("?").join(",")})`).join(",");
 if (!simular) {
-  for (let i = 0; i < comandos.length; i += 200) {
-    await db.batch(comandos.slice(i, i + 200), "write");
-    process.stdout.write(`\rGravando… ${Math.min(i + 200, comandos.length)}/${comandos.length}`);
-  }
-  if (comandos.length) process.stdout.write("\n");
+  // Tudo ou nada: se cair no meio, nenhum cliente fica pela metade.
+  await db.begin(async (tx) => {
+    for (let i = 0; i < atualizar.length; i += LOTE) {
+      const l = atualizar.slice(i, i + LOTE);
+      await tx.unsafe(
+        paraPg(`UPDATE clientes c SET
+                  nascimento = coalesce(c.nascimento, v.nasc),
+                  email = coalesce(c.email, v.email),
+                  ultima_visita_importada = GREATEST(c.ultima_visita_importada, v.ultima)
+                FROM (VALUES ${marcas(l, 4)}) AS v(id, nasc, email, ultima)
+                WHERE c.id = v.id::int`),
+        l.flat(),
+      );
+    }
+    for (let i = 0; i < novos.length; i += LOTE) {
+      const l = novos.slice(i, i + LOTE);
+      await tx.unsafe(
+        paraPg(`INSERT INTO clientes (nome, telefone, nascimento, email, ultima_visita_importada, importado_em, criado_em) VALUES ${marcas(l, 7)}`),
+        l.flat(),
+      );
+      process.stdout.write(`\rGravando… ${Math.min(i + LOTE, novos.length)}/${novos.length} novos`);
+    }
+  });
+  if (novos.length) process.stdout.write("\n");
 }
+await db.end();
 
 console.log(`
 Linhas no arquivo:              ${conta.linhas}

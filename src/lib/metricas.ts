@@ -53,14 +53,14 @@ export async function saldos(de: string, ate: string): Promise<SaldoColaborador[
   const rs = await q<SaldoColaborador>(
     `SELECT c.id, c.nome, c.funcao, c.matiz, c.ativo,
        COALESCE((SELECT SUM(p.valor) FROM atendimento_partes p JOIN atendimentos a ON a.id = p.atendimento_id
-                 WHERE p.colaborador_id = c.id AND a.status = 'aprovado' AND p.pagamento_id IS NULL), 0) AS aPagar,
+                 WHERE p.colaborador_id = c.id AND a.status = 'aprovado' AND p.pagamento_id IS NULL), 0) AS "aPagar",
        COALESCE((SELECT COUNT(*) FROM atendimento_partes p JOIN atendimentos a ON a.id = p.atendimento_id
                  WHERE p.colaborador_id = c.id AND a.status = 'aprovado' AND a.dia BETWEEN ? AND ?), 0) AS atendimentos,
        COALESCE((SELECT SUM(p.valor) FROM atendimento_partes p JOIN atendimentos a ON a.id = p.atendimento_id
-                 WHERE p.colaborador_id = c.id AND a.status = 'aprovado' AND a.dia BETWEEN ? AND ?), 0) AS geradoNoPeriodo,
-       COALESCE((SELECT SUM(g.valor) FROM pagamentos g WHERE g.colaborador_id = c.id AND g.dia BETWEEN ? AND ?), 0) AS pagoNoPeriodo,
-       (SELECT MAX(g.dia) FROM pagamentos g WHERE g.colaborador_id = c.id) AS ultimoPagamento
-     FROM colaboradores c ORDER BY aPagar DESC, c.nome COLLATE NOCASE`,
+                 WHERE p.colaborador_id = c.id AND a.status = 'aprovado' AND a.dia BETWEEN ? AND ?), 0) AS "geradoNoPeriodo",
+       COALESCE((SELECT SUM(g.valor) FROM pagamentos g WHERE g.colaborador_id = c.id AND g.dia BETWEEN ? AND ?), 0) AS "pagoNoPeriodo",
+       (SELECT MAX(g.dia) FROM pagamentos g WHERE g.colaborador_id = c.id) AS "ultimoPagamento"
+     FROM colaboradores c ORDER BY "aPagar" DESC, lower(c.nome)`,
     [de, ate, de, ate, de, ate],
   );
   return rs
@@ -79,7 +79,7 @@ export async function abertoNoPeriodo(de: string, ate: string): Promise<AbertoNo
      JOIN colaboradores c ON c.id = p.colaborador_id
      WHERE a.status = 'aprovado' AND p.pagamento_id IS NULL AND a.dia BETWEEN ? AND ?
      GROUP BY c.id HAVING SUM(p.valor) > 0
-     ORDER BY valor DESC, c.nome COLLATE NOCASE`,
+     ORDER BY valor DESC, lower(c.nome)`,
     [de, ate],
   );
   return rs.map((r) => ({ ...r, valor: Number(r.valor), atendimentos: Number(r.atendimentos) }));

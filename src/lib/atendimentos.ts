@@ -1,6 +1,5 @@
 import "server-only";
-import type { InValue } from "@libsql/client";
-import { q, q1, transacao } from "./db";
+import { q, q1, run, transacao, type Arg } from "./db";
 import { diaDaSemana, diaLocal, nascimentoIso } from "./formato";
 import { comissaoNoDia } from "./regras";
 import { normalizarTelefone } from "./telefone.mjs";
@@ -41,7 +40,7 @@ export async function ligacoesServicos(): Promise<{ colaboradorId: number; servi
 export async function listarColaboradores(soAtivos = true): Promise<Colaborador[]> {
   const rs = await q<{ id: number; nome: string; funcao: string; matiz: number; ativo: number; tem_foto: number; foto_versao: number }>(
     `SELECT id, nome, funcao, matiz, ativo, foto IS NOT NULL AS tem_foto, foto_versao
-     FROM colaboradores ${soAtivos ? "WHERE ativo = 1" : ""} ORDER BY ativo DESC, nome COLLATE NOCASE`,
+     FROM colaboradores ${soAtivos ? "WHERE ativo = 1" : ""} ORDER BY ativo DESC, lower(nome)`,
   );
   return rs.map((r) => ({
     id: r.id, nome: r.nome, funcao: r.funcao, matiz: r.matiz, ativo: !!r.ativo,
@@ -99,28 +98,23 @@ export async function criarLancamento(n: NovoLancamento, agora = new Date()): Pr
       const igual = await q1<{ id: number }>("SELECT id FROM clientes WHERE telefone = ? AND lower(nome) = lower(?)", [telefone, nome], tx);
       if (igual) {
         clienteId = igual.id;
-        if (nascimento) await tx.execute({ sql: "UPDATE clientes SET nascimento = ? WHERE id = ? AND nascimento IS NULL", args: [nascimento, clienteId] });
+        if (nascimento) await run("UPDATE clientes SET nascimento = ? WHERE id = ? AND nascimento IS NULL", [nascimento, clienteId], tx);
       } else {
-        const r = await tx.execute({ sql: "INSERT INTO clientes (nome, telefone, nascimento, criado_em) VALUES (?,?,?,?)", args: [nome, telefone, nascimento, iso] });
-        clienteId = Number(r.lastInsertRowid);
+        clienteId = (await run("INSERT INTO clientes (nome, telefone, nascimento, criado_em) VALUES (?,?,?,?) RETURNING id", [nome, telefone, nascimento, iso], tx)).id;
       }
     }
 
-    const r = await tx.execute({
-      sql: "INSERT INTO atendimentos (cliente_id, colaborador_id, dia, criado_em, status, alertas, total, comissao_total, obs) VALUES (?,?,?,?,'aprovado','[]',?,?,?)",
-      args: [clienteId, n.colaboradorId, dia, iso, total, comissaoTotal, (n.obs || "").trim().slice(0, 300)],
-    });
-    const id = Number(r.lastInsertRowid);
-    for (const i of itens) {
-      await tx.execute({
-        sql: "INSERT INTO atendimento_itens (atendimento_id, servico_id, nome, categoria, opcao, preco, comissao_pct, comissao) VALUES (?,?,?,?,?,?,?,?)",
-        args: [id, i.servicoId, i.nome, i.categoria, i.opcao, i.preco, 0, i.comissao],
-      });
-    }
-    await tx.execute({
-      sql: "INSERT INTO atendimento_partes (atendimento_id, colaborador_id, pct, valor) VALUES (?,?,?,?)",
-      args: [id, n.colaboradorId, 100, comissaoTotal],
-    });
+    const { id } = await run(
+      "INSERT INTO atendimentos (cliente_id, colaborador_id, dia, criado_em, status, alertas, total, comissao_total, obs) VALUES (?,?,?,?,'aprovado','[]',?,?,?) RETURNING id",
+      [clienteId, n.colaboradorId, dia, iso, total, comissaoTotal, (n.obs || "").trim().slice(0, 300)],
+      tx,
+    );
+    await run(
+      `INSERT INTO atendimento_itens (atendimento_id, servico_id, nome, categoria, opcao, preco, comissao_pct, comissao) VALUES ${itens.map(() => "(?,?,?,?,?,?,?,?)").join(",")}`,
+      itens.flatMap((i) => [id, i.servicoId, i.nome, i.categoria, i.opcao, i.preco, 0, i.comissao]),
+      tx,
+    );
+    await run("INSERT INTO atendimento_partes (atendimento_id, colaborador_id, pct, valor) VALUES (?,?,?,?)", [id, n.colaboradorId, 100, comissaoTotal], tx);
     return { id, total, minhaComissao: comissaoTotal };
   });
 }
@@ -131,7 +125,7 @@ type LinhaAtendimento = {
 };
 
 /** Busca atendimentos completos (itens e partes) a partir de um filtro SQL sobre `a`. */
-export async function buscarAtendimentos(onde: string, args: InValue[] = [], ordem = "a.criado_em DESC", limite = 300): Promise<Atendimento[]> {
+export async function buscarAtendimentos(onde: string, args: Arg[] = [], ordem = "a.criado_em DESC", limite = 300): Promise<Atendimento[]> {
   const base = await q<LinhaAtendimento>(
     `SELECT a.id, a.dia, a.criado_em, a.status, a.alertas, a.total, a.comissao_total, a.obs, a.motivo_recusa, a.forma_pagamento, a.revisado_por,
             cl.id AS cliente_id, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone,

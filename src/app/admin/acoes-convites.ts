@@ -29,7 +29,7 @@ export async function registrarConvite(clienteId: number): Promise<Resultado> {
   if (!c) return { ok: false, erro: "Este cliente já não está na lista de convites." };
   const texto = montarMensagem(cfg.template, { nome: c.nome, dias: c.dias, servicos: c.servicos });
   const r = await run(
-    "INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text) VALUES (?,?,?,?,?)",
+    "INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text) VALUES (?,?,?,?,?) RETURNING id",
     [c.id, new Date().toISOString(), QUEM, c.dias, texto],
   );
   atualizar();

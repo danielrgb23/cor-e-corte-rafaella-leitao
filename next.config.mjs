@@ -2,7 +2,7 @@
 const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  serverExternalPackages: ["@libsql/client", "libsql", "exceljs"],
+  serverExternalPackages: ["postgres", "exceljs"],
   async headers() {
     return [
       {

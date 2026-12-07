@@ -67,12 +67,14 @@ export async function buscarClientes(termo: string): Promise<ClienteAchado[]> {
   const t = String(termo || "").trim().slice(0, 60);
   if (t.length < 2) return [];
   const digitos = t.replace(/\D/g, "");
-  const curinga = `%${t.replace(/[%_]/g, "")}%`;
+  // No Postgres, % _ e \ são curingas/escape no LIKE: saem do termo digitado.
+  const limpo = t.replace(/[%_\\]/g, "");
+  const curinga = `%${limpo}%`;
   const rs = await q<{ id: number; nome: string; telefone: string }>(
     `SELECT id, nome, telefone FROM clientes
-     WHERE nome LIKE ? ${digitos.length >= 4 ? "OR telefone LIKE ?" : ""}
-     ORDER BY (nome LIKE ?) DESC, nome COLLATE NOCASE LIMIT 8`,
-    digitos.length >= 4 ? [curinga, `%${digitos}%`, `${t}%`] : [curinga, `${t}%`],
+     WHERE nome ILIKE ? ${digitos.length >= 4 ? "OR telefone LIKE ?" : ""}
+     ORDER BY (nome ILIKE ?) DESC, lower(nome) LIMIT 8`,
+    digitos.length >= 4 ? [curinga, `%${digitos}%`, `${limpo}%`] : [curinga, `${limpo}%`],
   );
   return rs.map((r) => ({ id: r.id, nome: r.nome, telefone: telefoneOculto(r.telefone) }));
 }

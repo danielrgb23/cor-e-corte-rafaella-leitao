@@ -1,24 +1,24 @@
 import "server-only";
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { createClient, type Client, type InValue, type Transaction } from "@libsql/client";
+import type { Sql, TransactionSql } from "postgres";
 import catalogo from "./catalogo.json";
-import { SCHEMA, configBanco, migrar, seedCatalogo } from "./shared.mjs";
+import { abrirBanco, criarTabelas, paraPg, seedCatalogo } from "./shared.mjs";
 
-const g = globalThis as unknown as { __cc_db?: Promise<Client> };
+/** Valor aceito como parâmetro de consulta. */
+export type Arg = string | number | null;
+/** Onde rodar a consulta: o pool ou uma transação aberta por `transacao`. */
+export type Exec = Sql | TransactionSql;
 
-async function abrir(): Promise<Client> {
-  const { url, authToken, local } = configBanco();
-  if (local) mkdirSync(dirname(resolve(url.slice(5))), { recursive: true });
-  const client = createClient({ url, authToken });
-  await client.batch(["PRAGMA foreign_keys = ON", ...SCHEMA], "write");
-  await migrar(client);
-  await seedCatalogo(client, catalogo);
-  return client;
+const g = globalThis as unknown as { __cc_db?: Promise<Sql> };
+
+async function abrir(): Promise<Sql> {
+  const sql = abrirBanco() as Sql;
+  await criarTabelas(sql);
+  await seedCatalogo((texto: string, args: Arg[] = []) => q(texto, args, sql), catalogo);
+  return sql;
 }
 
-/** Conexão única por processo. Cria as tabelas e o catálogo inicial na primeira vez. */
-export function db(): Promise<Client> {
+/** Pool único por processo. Cria as tabelas e o catálogo inicial na primeira vez. */
+export function db(): Promise<Sql> {
   if (!g.__cc_db) {
     g.__cc_db = abrir().catch((e) => {
       g.__cc_db = undefined;
@@ -28,37 +28,25 @@ export function db(): Promise<Client> {
   return g.__cc_db;
 }
 
-type Exec = Pick<Client | Transaction, "execute">;
-
-function linhas<T>(rs: { columns: string[]; rows: ArrayLike<unknown>[] }): T[] {
-  return rs.rows.map((r) => Object.fromEntries(rs.columns.map((c, i) => [c, r[i]])) as T);
-}
-
-export async function q<T = Record<string, unknown>>(sql: string, args: InValue[] = [], em?: Exec): Promise<T[]> {
+/** Roda uma consulta escrita com "?" e devolve as linhas. */
+export async function q<T = Record<string, unknown>>(sql: string, args: Arg[] = [], em?: Exec): Promise<T[]> {
   const c = em ?? (await db());
-  return linhas<T>((await c.execute({ sql, args })) as never);
+  return (await c.unsafe(paraPg(sql), args)) as unknown as T[];
 }
 
-export async function q1<T = Record<string, unknown>>(sql: string, args: InValue[] = [], em?: Exec): Promise<T | undefined> {
+export async function q1<T = Record<string, unknown>>(sql: string, args: Arg[] = [], em?: Exec): Promise<T | undefined> {
   return (await q<T>(sql, args, em))[0];
 }
 
-export async function run(sql: string, args: InValue[] = [], em?: Exec): Promise<{ id: number; mudou: number }> {
+/** Escrita. Para receber o id de um INSERT, termine a consulta com "RETURNING id". */
+export async function run(sql: string, args: Arg[] = [], em?: Exec): Promise<{ id: number; mudou: number }> {
   const c = em ?? (await db());
-  const rs = await c.execute({ sql, args });
-  return { id: Number(rs.lastInsertRowid ?? 0), mudou: rs.rowsAffected };
+  const rs = await c.unsafe(paraPg(sql), args);
+  return { id: Number((rs[0] as { id?: number } | undefined)?.id ?? 0), mudou: rs.count ?? 0 };
 }
 
-/** Executa várias escritas de forma atômica. */
-export async function transacao<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+/** Executa várias escritas de forma atômica: se algo falhar, nada fica gravado. */
+export async function transacao<T>(fn: (tx: TransactionSql) => Promise<T>): Promise<T> {
   const c = await db();
-  const tx = await c.transaction("write");
-  try {
-    const r = await fn(tx);
-    await tx.commit();
-    return r;
-  } catch (e) {
-    await tx.rollback();
-    throw e;
-  }
+  return (await c.begin(fn)) as T;
 }
