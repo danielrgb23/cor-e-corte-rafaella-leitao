@@ -35,17 +35,7 @@ export default async function Convites() {
       <ListaConvites linhas={linhas} />
 
       <section className="bloco">
-        <details className="config-convites">
-          <summary className="bloco-topo">
-            <h2>Configurações e mensagem</h2>
-            <span>
-              {cfg.minDias} a {cfg.maxDias} dias · um convite a cada {cfg.cooldownDias} dias, no máximo
-            </span>
-          </summary>
-          <div className="bloco-corpo">
-            <ConfigConvitesForm cfg={cfg} />
-          </div>
-        </details>
+        <ConfigConvitesForm cfg={cfg} />
       </section>
     </>
   );

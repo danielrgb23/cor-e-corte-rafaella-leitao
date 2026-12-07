@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Formulario } from "@/components/formulario";
+import { LinhaEditavel, NovoCadastro } from "@/components/editavel";
 import { MarcarVarios } from "@/components/marcar-varios";
 import { ligacoesServicos, listarColaboradores, listarServicos } from "@/lib/atendimentos";
 import { brl, valorCampo } from "@/lib/formato";
@@ -58,7 +58,7 @@ export default async function Servicos() {
   const ativos = new Set(equipe.map((c) => c.id));
   const quem = (id: number) => ligacoes.filter((l) => l.servicoId === id && ativos.has(l.colaboradorId)).map((l) => l.colaboradorId);
   const categorias = [...new Set(lista.map((s) => s.categoria))];
-  const cols = "minmax(200px, 2fr) minmax(140px, 1fr) 90px 80px 60px";
+  const cols = "minmax(200px, 2fr) minmax(140px, 1fr) 90px 80px 90px";
   return (
     <>
       <header className="cabeca">
@@ -74,14 +74,9 @@ export default async function Servicos() {
         ))}
       </datalist>
 
-      <section className="bloco">
-        <div className="bloco-topo">
-          <h2>Cadastrar serviço</h2>
-        </div>
-        <Formulario acao={salvarServico} enviar="Cadastrar" limpar>
-          <Campos equipe={equipe} marcados={equipe.map((c) => c.id)} />
-        </Formulario>
-      </section>
+      <NovoCadastro titulo="Cadastrar serviço" botao="Novo serviço" acao={salvarServico}>
+        <Campos equipe={equipe} marcados={equipe.map((c) => c.id)} />
+      </NovoCadastro>
 
       <section className="bloco">
         <div className="bloco-topo" style={{ paddingBottom: 6 }}>
@@ -107,25 +102,29 @@ export default async function Servicos() {
                 {lista
                   .filter((s) => s.categoria === cat)
                   .map((s) => (
-                    <details key={s.id}>
-                      <summary className={`linha${s.ativo ? "" : " inativo"}`}>
-                        <span>{s.nome}</span>
-                        <span className="n">
-                          {brl(s.comissaoValor)}
-                          <span className={`pequeno ${s.comissaoDias.length || !s.comissaoValor ? "apoio" : "erro-form"}`} style={{ display: "block" }}>
-                            {s.comissaoValor ? descreverDias(s.comissaoDias) : "sem comissão"}
+                    <LinhaEditavel
+                      key={s.id}
+                      grupo="editar-servico"
+                      inativo={!s.ativo}
+                      acao={salvarServico}
+                      resumo={
+                        <>
+                          <span>{s.nome}</span>
+                          <span className="n">
+                            {brl(s.comissaoValor)}
+                            <span className={`pequeno ${s.comissaoDias.length || !s.comissaoValor ? "apoio" : "erro-form"}`} style={{ display: "block" }}>
+                              {s.comissaoValor ? descreverDias(s.comissaoDias) : "sem comissão"}
+                            </span>
                           </span>
-                        </span>
-                        <span className={`n ${quem(s.id).length ? "" : "erro-form"}`}>{quem(s.id).length === equipe.length && equipe.length ? "todos" : quem(s.id).length || "ninguém"}</span>
-                        <span>
-                          <span className={`pill ${s.ativo ? "pill-aprovado" : "pill-neutro"}`}>{s.ativo ? "Ativo" : "Inativo"}</span>
-                        </span>
-                        <span className="editar-rotulo">Editar</span>
-                      </summary>
-                      <Formulario acao={salvarServico}>
-                        <Campos s={s} equipe={equipe} marcados={quem(s.id)} />
-                      </Formulario>
-                    </details>
+                          <span className={`n ${quem(s.id).length ? "" : "erro-form"}`}>{quem(s.id).length === equipe.length && equipe.length ? "todos" : quem(s.id).length || "ninguém"}</span>
+                          <span>
+                            <span className={`pill ${s.ativo ? "pill-aprovado" : "pill-neutro"}`}>{s.ativo ? "Ativo" : "Inativo"}</span>
+                          </span>
+                        </>
+                      }
+                    >
+                      <Campos s={s} equipe={equipe} marcados={quem(s.id)} />
+                    </LinhaEditavel>
                   ))}
               </div>
             ))}

@@ -451,7 +451,11 @@ td.edicao { padding: 0 !important; background: var(--bg); }
 }
 
 /* ---------- listas editáveis (cadastros) ---------- */
-.lista-rolo { overflow-x: auto; }
+/* A lista só rola para o lado onde ela não cabe (medido): celular, e a faixa em que o menu lateral aperta o conteúdo.
+   No resto (computador e tablet, em pé ou deitado) fica sem rolagem própria, para a barra de botões
+   do formulário aberto poder grudar no rodapé da janela. */
+.lista-rolo { container-type: inline-size; }
+@media (max-width: 739px), (min-width: 861px) and (max-width: 979px) { .lista-rolo { overflow-x: auto; } }
 .lista { min-width: var(--min, 0); }
 .lista-cab, .linha { display: grid; grid-template-columns: var(--cols); gap: 14px; align-items: center; padding: 11px 18px; }
 .lista-cab { font-size: .8125rem; font-weight: 500; color: var(--ink-2); border-bottom: 1px solid var(--line); }
@@ -462,11 +466,38 @@ td.edicao { padding: 0 !important; background: var(--bg); }
 summary.linha { list-style: none; cursor: pointer; }
 summary.linha::-webkit-details-marker { display: none; }
 .linha .n, .lista-cab .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.linha .editar-rotulo { justify-self: end; font-size: .8125rem; font-weight: 500; color: var(--caramelo-hi); }
+/* "Editar" / "Fechar" no fim da linha: tem cara de botão, para ficar claro onde abrir e onde fechar. */
+.editar-rotulo { justify-self: end; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 8px 0 10px; border: 1px solid transparent; border-radius: var(--r-s); font-size: .8125rem; font-weight: 500; color: var(--caramelo-hi); white-space: nowrap; transition: background-color .15s, border-color .15s, color .15s; }
+details[open] > summary .editar-rotulo { border-color: var(--line-2); background: var(--surface); color: var(--ink); }
 details[open] > summary.linha { background: var(--bg); }
-details[open] > summary.linha .editar-rotulo { color: var(--ink-2); }
-details > .formulario { background: var(--bg); border-top: 1px solid var(--line); }
-@media (hover: hover) and (pointer: fine) { summary.linha:hover { background: var(--bg); } }
+details > .formulario { background: var(--bg); border-top: 1px dashed var(--line-2); }
+/* Linha em edição: faixa caramelo à esquerda, da linha até o fim do formulário. */
+details.editavel[open] > summary.linha, details.editavel[open] > .formulario { box-shadow: inset 3px 0 0 var(--caramelo); }
+/* Salvar / Cancelar sempre à vista enquanto o formulário está aberto, mesmo com a lista de serviços comprida. */
+details.editavel > .formulario > .acoes, .novo-cadastro .formulario > .acoes, .config-convites .formulario > .acoes {
+  position: sticky; bottom: 0; z-index: 2; margin: 0 -18px -18px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg);
+}
+.novo-cadastro .formulario > .acoes { background: var(--surface); border-radius: 0 0 var(--r) var(--r); }
+.config-convites .formulario > .acoes { background: var(--surface); }
+/* Onde a lista rola para o lado, o formulário aberto fica preso à largura visível. */
+@media (max-width: 739px), (min-width: 861px) and (max-width: 979px) {
+  details.editavel > .formulario { position: sticky; left: 0; width: 100cqw; }
+}
+summary.linha:focus-visible { outline: 2px solid var(--caramelo); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  summary.linha:hover { background: var(--bg); }
+  summary:hover .editar-rotulo { border-color: var(--line-2); background: var(--surface); }
+}
+/* Linha que acabou de ser salva: um brilho rápido para o olho achar o que mudou. */
+summary.linha.salvo { animation: salvo 1.6s var(--ease-out); }
+@keyframes salvo { 0%, 25% { background: var(--mel-palido); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { summary.linha.salvo { animation: none; } }
+
+/* Cadastro novo recolhido atrás de um botão. */
+.novo-cadastro .bloco-topo { align-items: center; padding-bottom: 14px; }
+.novo-cadastro.aberto { box-shadow: inset 3px 0 0 var(--caramelo); }
+.novo-cadastro.aberto .bloco-topo { padding-bottom: 0; }
+.fechar-painel { gap: 4px; border-color: var(--line-2); background: var(--surface); }
 .lista-secao { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 18px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: .875rem; font-weight: 600; }
 .lista-secao form { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; color: var(--ink-2); padding: 0; }
 .lista-secao .acoes { display: contents; }
@@ -582,11 +613,11 @@ details > .formulario { background: var(--bg); border-top: 1px solid var(--line)
 
 /* ---------- convites de retorno ---------- */
 .link { padding: 0; border: 0; background: none; color: var(--caramelo-hi); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.config-convites > summary { list-style: none; cursor: pointer; padding-bottom: 16px; flex-wrap: wrap; }
+.config-convites > summary { list-style: none; cursor: pointer; padding-bottom: 16px; flex-wrap: wrap; align-items: center; }
 .config-convites > summary::-webkit-details-marker { display: none; }
-.config-convites > summary h2::after { content: " ›"; color: var(--ink-3); }
-.config-convites[open] > summary h2::after { content: " ⌄"; }
+.config-convites > summary .editar-rotulo { margin-left: auto; }
 .config-convites[open] > summary { padding-bottom: 0; }
+.config-convites[open] { box-shadow: inset 3px 0 0 var(--caramelo); border-radius: var(--r); }
 .mensagem-convite { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; margin-top: 14px; }
 .previa-whatsapp { margin: 0; padding: 10px 12px; border-radius: 10px 10px 10px 2px; background: #e7f6dc; color: #1d1a17; white-space: pre-wrap; font-size: .9375rem; line-height: 1.4; box-shadow: 0 1px 1px rgba(29, 26, 23, .12); }
 .convites td { vertical-align: top; }

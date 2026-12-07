@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Botao, Formulario } from "@/components/formulario";
+import { LinhaEditavel, NovoCadastro } from "@/components/editavel";
+import { Botao } from "@/components/formulario";
 import { FotoCampo } from "@/components/foto";
 import { MarcarVarios } from "@/components/marcar-varios";
 import { Pessoa } from "@/components/ui";
@@ -53,7 +54,7 @@ export default async function Funcionarios() {
   const [lista, servicos, ligacoes] = await Promise.all([listarColaboradores(false), listarServicos(), ligacoesServicos()]);
   const ativos = new Set(servicos.map((s) => s.id));
   const de = (id: number) => ligacoes.filter((l) => l.colaboradorId === id && ativos.has(l.servicoId)).map((l) => l.servicoId);
-  const cols = "minmax(160px, 1.4fr) minmax(120px, 1fr) 110px 110px 70px";
+  const cols = "minmax(160px, 1.4fr) minmax(120px, 1fr) 110px 110px 90px";
   return (
     <>
       <header className="cabeca">
@@ -63,14 +64,9 @@ export default async function Funcionarios() {
         </div>
       </header>
 
-      <section className="bloco">
-        <div className="bloco-topo">
-          <h2>Cadastrar funcionário</h2>
-        </div>
-        <Formulario acao={salvarColaborador} enviar="Cadastrar" limpar>
-          <Campos servicos={servicos} marcados={servicos.map((s) => s.id)} />
-        </Formulario>
-      </section>
+      <NovoCadastro titulo="Cadastrar funcionário" botao="Novo funcionário" acao={salvarColaborador}>
+        <Campos servicos={servicos} marcados={servicos.map((s) => s.id)} />
+      </NovoCadastro>
 
       <section className="bloco">
         <div className="bloco-topo" style={{ paddingBottom: 6 }}>
@@ -97,26 +93,30 @@ export default async function Funcionarios() {
                 <span />
               </div>
               {lista.map((c) => (
-                <details key={c.id}>
-                  <summary className={`linha${c.ativo ? "" : " inativo"}`}>
-                    <Pessoa nome={c.nome} matiz={c.matiz} foto={c.foto} />
-                    <span className="apoio">{c.funcao || "—"}</span>
-                    <span className={`n ${de(c.id).length ? "" : "erro-form"}`}>{de(c.id).length === servicos.length && servicos.length ? "todos" : de(c.id).length || "nenhum"}</span>
-                    <span>
-                      <span className={`pill ${c.ativo ? "pill-aprovado" : "pill-neutro"}`}>{c.ativo ? "Ativo" : "Inativo"}</span>
-                    </span>
-                    <span className="editar-rotulo">Editar</span>
-                  </summary>
-                  <Formulario acao={salvarColaborador}>
-                    <Campos c={c} servicos={servicos} marcados={de(c.id)} />
-                  </Formulario>
-                </details>
+                <LinhaEditavel
+                  key={c.id}
+                  grupo="editar-funcionario"
+                  inativo={!c.ativo}
+                  acao={salvarColaborador}
+                  resumo={
+                    <>
+                      <Pessoa nome={c.nome} matiz={c.matiz} foto={c.foto} />
+                      <span className="apoio">{c.funcao || "—"}</span>
+                      <span className={`n ${de(c.id).length ? "" : "erro-form"}`}>{de(c.id).length === servicos.length && servicos.length ? "todos" : de(c.id).length || "nenhum"}</span>
+                      <span>
+                        <span className={`pill ${c.ativo ? "pill-aprovado" : "pill-neutro"}`}>{c.ativo ? "Ativo" : "Inativo"}</span>
+                      </span>
+                    </>
+                  }
+                >
+                  <Campos c={c} servicos={servicos} marcados={de(c.id)} />
+                </LinhaEditavel>
               ))}
             </div>
           </div>
         ) : (
           <div className="sem-dados">
-            <p>Ninguém cadastrado ainda. Use o formulário acima: nome, função e um PIN de 4 números.</p>
+            <p>Ninguém cadastrado ainda. Use “Novo funcionário”, acima: nome, função e um PIN de 4 números.</p>
           </div>
         )}
       </section>

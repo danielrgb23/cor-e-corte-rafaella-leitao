@@ -10,7 +10,7 @@ type Estado = { erro?: string; ok?: string } | null;
  * e mostra a mensagem ao lado do botão.
  */
 export function Formulario({
-  acao, children, enviar = "Salvar", limpar = false, extra, className = "formulario",
+  acao, children, enviar = "Salvar", limpar = false, extra, className = "formulario", aoSalvar, cancelar,
 }: {
   acao: (estado: Estado, dados: FormData) => Promise<Estado>;
   children: ReactNode;
@@ -19,12 +19,20 @@ export function Formulario({
   limpar?: boolean;
   extra?: ReactNode;
   className?: string;
+  /** Chamado quando a ação devolve ok (a mensagem vai junto). Com ele, a mensagem de ok não aparece ao lado do botão. */
+  aoSalvar?: (mensagem: string) => void;
+  /** Mostra um botão "Cancelar" que chama esta função. */
+  cancelar?: () => void;
 }) {
   const [estado, despachar, pendente] = useActionState(acao, null);
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (limpar && estado?.ok) ref.current?.reset();
+    if (!estado?.ok) return;
+    if (limpar) ref.current?.reset();
+    aoSalvar?.(estado.ok);
+    // aoSalvar muda a cada render; só a chegada de um novo resultado deve disparar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado, limpar]);
 
   return (
@@ -44,9 +52,14 @@ export function Formulario({
         <button type="submit" className="btn btn-escuro" disabled={pendente}>
           {pendente ? "Salvando…" : enviar}
         </button>
+        {cancelar && (
+          <button type="button" className="btn btn-liso" onClick={cancelar} disabled={pendente}>
+            Cancelar
+          </button>
+        )}
         {extra}
         {estado?.erro && <span className="erro-form" role="alert">{estado.erro}</span>}
-        {estado?.ok && !pendente && <span className="apoio pequeno" role="status">{estado.ok}</span>}
+        {estado?.ok && !pendente && !aoSalvar && <span className="apoio pequeno" role="status">{estado.ok}</span>}
       </div>
     </form>
   );
