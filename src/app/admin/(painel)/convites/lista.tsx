@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Icone } from "@/components/ui";
 import { diaCurto } from "@/lib/formato";
-import { desfazerConvite, desmarcarOptOut, marcarOptOut, registrarConvite } from "../../acoes-convites";
+import { desfazerConvite, desmarcarOptOut, ignorarConvite, marcarOptOut, registrarConvite } from "../../acoes-convites";
 
 export type LinhaConvite = {
   id: number;
@@ -54,6 +54,29 @@ export function ListaConvites({ linhas }: { linhas: LinhaConvite[] }) {
               mostrar(l.id);
               toast(`${l.nome} voltou para a lista.`);
             } else toast.error(d.erro ?? "Não deu para desfazer.");
+          },
+        },
+      });
+    });
+  }
+
+  function ignorar(l: LinhaConvite) {
+    esconder(l.id);
+    iniciar(async () => {
+      const r = await ignorarConvite(l.id);
+      if (!r.ok) {
+        mostrar(l.id);
+        toast.error(r.erro);
+        return;
+      }
+      toast(`${l.nome} saiu da lista até a próxima visita.`, {
+        duration: DESFAZER_MS,
+        action: {
+          label: "Desfazer",
+          onClick: async () => {
+            const d = await desfazerConvite(r.id);
+            if (d.ok) mostrar(l.id);
+            else toast.error(d.erro ?? "Não deu para desfazer.");
           },
         },
       });
@@ -128,6 +151,14 @@ export function ListaConvites({ linhas }: { linhas: LinhaConvite[] }) {
                         <>
                           <button type="button" className="btn btn-p btn-liso" onClick={() => setConfirmando(l.id)}>
                             Pediu para não receber
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-p btn-liso"
+                            title="Tira da lista sem enviar. Volta depois da próxima visita, como quem foi convidado."
+                            onClick={() => ignorar(l)}
+                          >
+                            Ignorar
                           </button>
                           <button type="button" className="btn btn-escuro" onClick={() => enviar(l)}>
                             <Icone nome="conversa" />

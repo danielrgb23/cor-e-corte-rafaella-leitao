@@ -37,6 +37,7 @@ Em **Convites**, a lista de clientes que não voltam há 30 a 60 dias (editável
 
 - "Enviar no WhatsApp" abre `wa.me` com a mensagem pronta no WhatsApp do salão: quem envia é a pessoa, apertando enviar. O app não usa API do WhatsApp nem envia nada sozinho.
 - O convite fica registrado em `return_invites` e o cliente sai da lista. "Desfazer" aparece por 8 s.
+- "Ignorar" tira o cliente da lista e do aviso sem enviar nada (fica em `return_invites` com `ignorado = 1`). Ele volta depois de uma nova visita, como quem foi convidado. "Desfazer" aparece por 8 s.
 - "Pediu para não receber" marca `opt_out_whatsapp` (para quem responder SAIR).
 - Mensagem e prazos em **Convites > Configurações e mensagem**. A frase de descadastro é obrigatória.
 - Última visita = lançamento mais recente no app ou, para quem veio da lista antiga, o último agendamento de lá (`ultima_visita_importada`).

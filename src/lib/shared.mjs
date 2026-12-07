@@ -141,8 +141,11 @@ export const SCHEMA = `
     created_at TEXT NOT NULL,
     sent_by TEXT NOT NULL,
     days_since_last_visit INTEGER NOT NULL,
-    message_text TEXT NOT NULL
+    message_text TEXT NOT NULL,
+    ignorado INTEGER NOT NULL DEFAULT 0
   );
+  -- "Ignorar" na lista de convites: conta como convite (sai da lista e do aviso até o próximo ciclo), mas nada foi enviado.
+  ALTER TABLE return_invites ADD COLUMN IF NOT EXISTS ignorado INTEGER NOT NULL DEFAULT 0;
   CREATE TABLE IF NOT EXISTS configuracoes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_atend_dia ON atendimentos(dia, status);
   CREATE INDEX IF NOT EXISTS idx_atend_colab ON atendimentos(colaborador_id, dia);

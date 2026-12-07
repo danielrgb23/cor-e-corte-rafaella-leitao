@@ -36,7 +36,24 @@ export async function registrarConvite(clienteId: number): Promise<Resultado> {
   return { ok: true, id: r.id };
 }
 
-/** Apaga um convite registrado há pouco (clicou no cliente errado). O cliente volta para a lista. */
+/**
+ * Ignora o convite de um cliente: sai da lista e do aviso como se tivesse sido convidado, sem mandar nada.
+ * Volta no próximo ciclo (depois de uma nova visita e do prazo mínimo), pela mesma regra dos convites enviados.
+ */
+export async function ignorarConvite(clienteId: number): Promise<Resultado> {
+  await admin();
+  const { lista } = await elegiveisHoje(undefined, Number(clienteId));
+  const c = lista[0];
+  if (!c) return { ok: false, erro: "Este cliente já não está na lista de convites." };
+  const r = await run(
+    "INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text, ignorado) VALUES (?,?,?,?,'',1) RETURNING id",
+    [c.id, new Date().toISOString(), QUEM, c.dias],
+  );
+  atualizar();
+  return { ok: true, id: r.id };
+}
+
+/** Apaga um convite registrado (ou ignorado) há pouco (clicou no cliente errado). O cliente volta para a lista. */
 export async function desfazerConvite(conviteId: number): Promise<{ ok: boolean; erro?: string }> {
   await admin();
   const limite = new Date(Date.now() - DESFAZER_MS).toISOString();

@@ -168,6 +168,21 @@ describe("contador do dashboard (mesma regra)", () => {
     assert.equal(textoAviso(n, REGRA.minDias), null);
   });
 
+  it("convite ignorado tira da lista e do contador até o próximo ciclo", async () => {
+    const id = await cliente("Lia");
+    await visita(id, "2026-09-01");
+    const dia1 = { ...REGRA, hoje: "2026-10-10" };
+    assert.equal(await contarElegiveis(q, dia1), 1);
+    await q("INSERT INTO return_invites (client_id, created_at, sent_by, days_since_last_visit, message_text, ignorado) VALUES (?, ?, 'admin', 39, '', 1)", [
+      id,
+      "2026-10-10T14:00:00.000Z",
+    ]);
+    assert.equal(await contarElegiveis(q, dia1), 0);
+    assert.deepEqual(await nomes({ ...REGRA, hoje: "2026-11-30" }), [], "sem voltar, continua fora");
+    await visita(id, "2026-10-15");
+    assert.deepEqual(await nomes({ ...REGRA, hoje: "2026-11-14" }), ["Lia"], "voltou: novo ciclo");
+  });
+
   it("opt-out também zera o contador", async () => {
     const id = await cliente("Jô");
     await visita(id, antes(40));
